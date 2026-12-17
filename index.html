@@ -267,7 +267,7 @@
     </div>
 
     <div class="group hint">
-      <strong>Sobre:</strong> Couple's Location, versão 2.8 — aplicativo exclusivo de Junio e Eliane.
+      <strong>Sobre:</strong> Couple's Location, versão 2.9 — aplicativo exclusivo de Junio e Eliane.
       <br><br>
       <strong>Limite importante:</strong> no navegador, o GPS só atualiza com o aplicativo aberto e a tela acesa. Se fechar o app ou bloquear a tela, o compartilhamento pausa e a última posição continua visível para o outro, com o tempo decorrido. Ao reabrir, ele retoma sozinho se a retomada automática estiver ligada.
     </div>
@@ -603,8 +603,9 @@ function paintGoogleKeyStatus(extra){
 }
 async function applyBasemap(announce){
   const seq=++basemapSeq;
-  const want=settings.basemap||'vector';
-  if(want==='osm'&&fatimaCorrectionActive()){
+  const forced=new URLSearchParams(location.search).get('fundo');
+  const want=forced==='osm'?'osm':(settings.basemap||'vector');
+  if(want==='osm'&&forced!=='osm'&&fatimaCorrectionActive()){
     settings.basemap='vector';saveSettings();paintSettings();
     return applyBasemap(announce);
   }
