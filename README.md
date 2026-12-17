@@ -173,3 +173,11 @@ vista de trânsito ao vivo do Waze (ver versão 2.2).
   quem colar a chave; sem chave, o app usa o mapa corrigido em vez do
   OpenStreetMap comum. Fotos, Meus Locais, SOS e o compartilhamento
   criptografado não mudam.
+
+## Ajuste da versão 2.5
+
+- O rótulo **Rua Nossa Senhora de Fátima** sobre o trecho corrigido agora é
+  desenhado sem ser escondido por colisão com outros nomes, e a camada do
+  mapa corrigido sincroniza com a vista atual já na primeira abertura.
+  Quem estava com fundo do Google selecionado mas sem chave passa a ver
+  "Mapa das ruas corrigido" selecionado em Configurações → Mapa.
