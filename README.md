@@ -1,0 +1,75 @@
+# 📍 Couple's Location
+
+Aplicativo web exclusivo (PWA instalável) para Junio e sua esposa compartilharem
+a localização em tempo real, por segurança. Sem Google Maps, sem Life360 e sem
+conta de backend.
+
+## Como vocês dois usam
+
+1. Os dois abrem o link do aplicativo no celular (Chrome no Android).
+2. Para instalar na tela inicial: menu **⋮ do Chrome → Adicionar à tela inicial**
+   (ou **Instalar app**). Fica com ícone próprio, como um aplicativo.
+3. Cada um escolhe quem é neste celular: **Junio** ou **Esposa**.
+4. Os dois digitam **exatamente o mesmo código secreto do casal**
+   (uma frase longa, só de vocês, com pelo menos 10 caracteres).
+5. Cada um toca em **▶ Compartilhar minha localização** e aceita a permissão
+   de localização do navegador.
+6. Pronto: os dois pinos aparecem no mapa (Junio verde, Esposa âmbar), com
+   distância entre vocês, precisão do GPS, bateria e última atualização.
+7. Botões extras: **💙 Estou bem** (check-in) e **🆘 SOS** (alerta em
+   destaque no celular do outro, com link de rota até o local).
+
+## Como a sincronização funciona (sem backend próprio)
+
+- O transporte é um servidor público de mensagens **MQTT** (WebSocket seguro),
+  com servidores reserva automáticos se o primeiro falhar.
+- O “canal” do casal é derivado de um **hash SHA-256 do código secreto**:
+  o código em si nunca é enviado, e o nome do canal não revela nada.
+- Cada posição é **criptografada no celular** com AES-GCM (WebCrypto), usando
+  uma chave derivada do código do casal (PBKDF2, 150 mil iterações).
+  O servidor público só transporta dados embaralhados: ele **não consegue ler**
+  onde vocês estão. Sem o código, ninguém decifra as posições.
+- A última posição de cada um fica retida no canal (criptografada), então quem
+  abrir o app depois já vê onde o outro estava por último.
+
+## Limites honestos
+
+- **GPS só com o app aberto e a tela acesa.** Navegador não roda GPS com a
+  tela bloqueada nem com o app fechado. O app tenta manter a tela acesa
+  enquanto compartilha, mas se fechar/bloquear, a posição para de atualizar
+  (a última continua visível para o outro, com o tempo decorrido).
+- Precisa de internet nos dois celulares.
+- O código do casal é a única chave: se alguém descobrir o código, consegue
+  entrar no canal. Usem uma frase longa e não compartilhem com ninguém.
+  Para trocar o código, basta os dois passarem a usar um código novo.
+- O servidor MQTT público é um transporte gratuito de terceiros: pode ficar
+  fora do ar às vezes (o app tenta servidores reserva) e enxerga apenas
+  metadados de conexão (horários, tamanho das mensagens), nunca o conteúdo.
+- Não é um serviço de emergência: em perigo real, liguem **190**.
+
+## Publicar no GitHub Pages (conta JunioMoraes)
+
+1. No GitHub, criar um repositório novo chamado `couples-location`
+   (pode ser público: o código do app é público, mas as posições são
+   criptografadas e o código do casal não fica no repositório).
+2. Enviar para a raiz do repositório estes arquivos:
+   `index.html`, `manifest.webmanifest`, `sw.js`, `README.md` e a pasta
+   `icons/` (com `icon.svg`).
+3. No repositório: **Settings → Pages → Build and deployment**:
+   Source = **Deploy from a branch**, Branch = **main**, pasta = **/ (root)**.
+   Salvar.
+4. Aguardar 1–2 minutos. O aplicativo fica em:
+   `https://juniomoraes.github.io/couples-location/`
+5. Abrir esse link nos dois celulares e instalar na tela inicial (passo 2 de
+   “Como vocês dois usam”).
+
+> Importante: nunca coloquem o código secreto do casal em nenhum arquivo do
+> repositório. Ele é digitado só nos celulares de vocês.
+
+## Arquivos
+
+- `index.html` — o aplicativo inteiro (mapa Leaflet/OpenStreetMap, GPS,
+  criptografia WebCrypto e MQTT via CDN).
+- `manifest.webmanifest` — dados para instalar como aplicativo.
+- `sw.js` — service worker (abre rápido; não guarda posições).
+- `icons/icon.svg` — ícone do aplicativo (SVG, usado na instalação).
