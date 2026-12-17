@@ -1,7 +1,7 @@
 // Service worker do app Couple's Location.
 // Guarda só a "casca" do app (página, ícones) para abrir rápido e poder instalar.
 // Posições nunca são guardadas aqui: elas vão criptografadas pelo MQTT.
-const CACHE = 'localizacao-casal-v15';
+const CACHE = 'localizacao-casal-v16';
 const ASSETS = ['./', './index.html', './manifest.webmanifest',
   './icons/icon.svg'];
 

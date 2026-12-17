@@ -30,6 +30,8 @@
   .row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
   .ok{background:#0ea5e9;color:#fff}.sos{background:#dc2626;color:#fff}
   .mapwrap{position:relative}
+  #gmap{position:absolute;inset:0;height:52vh;min-height:340px;border-radius:16px;overflow:hidden}
+  .mapwrap.google-on #map{background:transparent}
   #map{height:52vh;min-height:340px;border-radius:16px;overflow:hidden;background:#1f2937;z-index:0}
   .mapbtns{position:absolute;right:10px;bottom:26px;z-index:600;display:grid;gap:8px}
   .mapbtns button{border:0;border-radius:999px;padding:10px 14px;font-size:14px;font-weight:700;cursor:pointer;background:#111827;color:#fff;box-shadow:0 2px 8px #0008;border:2px solid transparent}
@@ -108,6 +110,7 @@
   </section>
 
   <div class="mapwrap">
+    <div id="gmap" hidden></div>
     <div id="map" aria-label="Mapa com a localização dos dois"></div>
     <div class="mapbtns">
       <button type="button" id="btn-me">🎯 Eu</button>
@@ -194,11 +197,10 @@
       <h3>🗺️ Mapa</h3>
       <label for="set-basemap">Fundo do mapa</label>
       <select id="set-basemap">
-        <option value="vector">Mapa das ruas corrigido (sem chave, recomendado)</option>
-        <option value="google">Google Maps — ruas</option>
+        <option value="google">Google Maps — ruas (recomendado)</option>
         <option value="google-hybrid">Google Maps — satélite com ruas</option>
         <option value="google-sat">Google Maps — satélite</option>
-        <option value="osm">OpenStreetMap (sem chave)</option>
+        <option value="vector">Mapa das ruas corrigido (reserva, sem chave)</option>
       </select>
       <div class="toggle"><span>Trânsito ao vivo no fundo do Google<small>Mostra o trânsito atual sobre as ruas do Google Maps.</small></span><input type="checkbox" id="set-traffic"></div>
       <label for="google-key">Chave do Google Maps (API)</label>
@@ -207,7 +209,7 @@
         <button class="btn ok small" id="google-key-save" type="button">Salvar chave e usar fundo Google</button>
         <button class="btn neutral small" id="google-key-remove" type="button">Remover chave</button>
       </div>
-      <p class="hint">O Google só libera o mapa com uma chave da sua conta (projeto no Google Cloud, faturamento ativado e a <strong>Map Tiles API</strong> ligada; o uso de vocês dois fica muito abaixo da cota gratuita mensal). Restrinja a chave ao site <strong>juniomoraes.github.io/*</strong>. A chave fica salva neste aparelho e é sincronizada, criptografada com o código do casal, para o outro celular — ela nunca vai para o repositório. Sem chave, o fundo fica no mapa das ruas corrigido (sem chave), onde o nome errado perto de vocês é apagado e aparece Rua Nossa Senhora de Fátima.</p>
+      <p class="hint">Para ligar o fundo do Google Maps, pegue a <strong>chave de demonstração oficial do Google</strong> — sem cartão e sem faturamento: entre com sua conta Google pessoal em <a href="https://developers.google.com/maps/documentation/javascript/demo-key" target="_blank" rel="noopener">developers.google.com/maps/documentation/javascript/demo-key</a>, toque em <strong>Get a Demo Key</strong>, aceite os termos e copie a chave que aparece. Depois cole aqui embaixo e salve. Limite da demonstração: 100 carregamentos do mapa por dia; se atingir, pausa até o dia seguinte, sem cobrança. A chave fica salva neste aparelho e é sincronizada, criptografada com o código do casal, para o outro celular — ela nunca vai para o repositório. Sem chave, o fundo fica no mapa das ruas corrigido de reserva.</p>
       <p class="hint" id="google-key-status"></p>
       <label for="set-follow">Seguir automaticamente</label>
       <select id="set-follow">
@@ -267,7 +269,7 @@
     </div>
 
     <div class="group hint">
-      <strong>Sobre:</strong> Couple's Location, versão 3.1 — aplicativo exclusivo de Junio e Eliane.
+      <strong>Sobre:</strong> Couple's Location, versão 3.2 — aplicativo exclusivo de Junio e Eliane.
       <br><br>
       <strong>Limite importante:</strong> no navegador, o GPS só atualiza com o aplicativo aberto e a tela acesa. Se fechar o app ou bloquear a tela, o compartilhamento pausa e a última posição continua visível para o outro, com o tempo decorrido. Ao reabrir, ele retoma sozinho se a retomada automática estiver ligada.
     </div>
@@ -398,7 +400,7 @@ async function maybeReverse(person,pos){
 // ---- Configurações (persistidas no aparelho) ----
 const DEFAULT_SETTINGS={autoResume:true,wakeLock:true,accuracy:'high',interval:5,
   follow:'none',zoom:16,vibrate:true,notify:false,radius:150,theme:'dark',
-  basemap:'vector',traffic:true};
+  basemap:'google',traffic:true};
 let settings={...DEFAULT_SETTINGS};
 try{settings={...DEFAULT_SETTINGS,...JSON.parse(localStorage.getItem('lc-settings')||'{}')}}catch(e){}
 function saveSettings(){localStorage.setItem('lc-settings',JSON.stringify(settings))}
@@ -602,6 +604,53 @@ function paintCorrectionOverlay(show){
   for(const id of Object.keys(markers))markers[id].bringToFront();
 }
 function repaintOverlayOnZoom(){if(correctionOverlay)paintCorrectionOverlay(true)}
+
+// Fundo Google Maps oficial (Maps JavaScript API, aceita a chave de
+// demonstração): o mapa do Google roda embaixo, sincronizado com o
+// centro/zoom, e fotos, pinos e Meus Locais continuam por cima.
+let gmap=null,gmapTraffic=null,gmapLoadedKey='',gmapAuthFailed=false;
+window.gm_authFailure=()=>{gmapAuthFailed=true};
+async function loadGoogleMaps(){
+  if(window.google&&google.maps&&google.maps.Map){
+    if(gmapLoadedKey&&gmapLoadedKey!==googleKey)location.reload();
+    return;
+  }
+  gmapLoadedKey=googleKey;
+  await loadScript('https://maps.googleapis.com/maps/api/js?key='+
+    encodeURIComponent(googleKey)+'&libraries=maps&v=weekly&language=pt-BR&region=BR');
+  if(!(window.google&&google.maps&&google.maps.Map))throw new Error('google-js');
+  if(gmapAuthFailed)throw new Error('google-chave-recusada');
+}
+function syncGoogleMap(){
+  if(!gmap)return;
+  const c=map.getCenter();
+  gmap.moveCamera({center:{lat:c.lat,lng:c.lng},zoom:map.getZoom()});
+}
+async function showGoogleBasemap(kind){
+  await loadGoogleMaps();
+  const el=$('gmap');el.hidden=false;
+  document.querySelector('.mapwrap').classList.add('google-on');
+  const mapTypeId=kind==='google-sat'?'satellite':kind==='google-hybrid'?'hybrid':'roadmap';
+  if(!gmap){
+    const c=map.getCenter();
+    gmap=new google.maps.Map(el,{center:{lat:c.lat,lng:c.lng},zoom:map.getZoom(),
+      mapTypeId,disableDefaultUI:true,gestureHandling:'none',
+      keyboardShortcuts:false,clickableIcons:false});
+    map.on('move zoom',syncGoogleMap);
+  }else{
+    gmap.setMapTypeId(mapTypeId);syncGoogleMap();
+  }
+  if(settings.traffic&&kind==='google'){
+    if(!gmapTraffic)gmapTraffic=new google.maps.TrafficLayer();
+    gmapTraffic.setMap(gmap);
+  }else if(gmapTraffic)gmapTraffic.setMap(null);
+  setTimeout(syncGoogleMap,120);
+}
+function hideGoogleBasemap(){
+  const el=$('gmap');if(el)el.hidden=true;
+  const wrap=document.querySelector('.mapwrap');
+  if(wrap)wrap.classList.remove('google-on');
+}
 function osmLayer(){
   return L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
     {maxZoom:19,attribution:'© OpenStreetMap'});
@@ -617,56 +666,50 @@ function paintGoogleKeyStatus(extra){
 async function applyBasemap(announce){
   const seq=++basemapSeq;
   const forced=new URLSearchParams(location.search).get('fundo');
-  const want=forced==='osm'?'osm':(settings.basemap||'vector');
-  if(want==='osm'&&forced!=='osm'&&fatimaCorrectionActive()){
-    settings.basemap='vector';saveSettings();paintSettings();
-    return applyBasemap(announce);
+  let want=forced==='osm'?'osm':(settings.basemap||'google');
+  if(want==='osm'&&forced!=='osm'){
+    settings.basemap='google';saveSettings();paintSettings();want='google';
   }
   if(want==='osm'){
+    hideGoogleBasemap();
     setBaseLayer(osmLayer(),'osm');paintCorrectionOverlay(true);
-    setBasemapNote('v3.1 • fundo reserva');
+    setBasemapNote('v3.2 • fundo reserva');
     paintGoogleKeyStatus();
     return;
   }
-  if(want.startsWith('google')&&!googleKey){
-    settings.basemap='vector';saveSettings();paintSettings();
-  }
-  if(want==='vector'||!googleKey){
+  if(want==='vector'||(want.startsWith('google')&&!googleKey)){
     try{
       const layer=await vectorLayer();
       if(seq!==basemapSeq)return;
+      hideGoogleBasemap();
       setBaseLayer(layer,'vector');paintCorrectionOverlay(false);
-      setBasemapNote('v3.1 • mapa corrigido');
+      setBasemapNote('v3.2 • mapa corrigido (aguardando chave do Google)');
       paintGoogleKeyStatus();
       if(announce)$('status').textContent='🗺️ Mapa das ruas corrigido ativo: perto de vocês aparece Rua Nossa Senhora de Fátima.';
     }catch(e){
       if(seq!==basemapSeq)return;
       setBaseLayer(osmLayer(),'osm');paintCorrectionOverlay(true);
-      setBasemapNote('v3.1 • fundo reserva ('+(e&&e.message||'erro')+')');
+      setBasemapNote('v3.2 • fundo reserva ('+(e&&e.message||'erro')+')');
       $('status').textContent='Mapa corrigido não carregou neste aparelho; cobri o nome errado e escrevi Rua Nossa Senhora de Fátima por cima.';
     }
     return;
   }
   try{
-    const session=await googleSession(want);
+    await showGoogleBasemap(want);
     if(seq!==basemapSeq)return;
-    const url='https://tile.googleapis.com/v1/2dtiles/{z}/{x}/{y}?session='+
-      encodeURIComponent(session)+'&key='+encodeURIComponent(googleKey);
-    const layer=L.tileLayer(url,{maxZoom:21,maxNativeZoom:21,attribution:googleAttribution});
-    layer.on('tileerror',()=>{
-      // Sessão vencida ou chave recusada no meio do uso: limpa o cache.
-      googleSessionCache={};localStorage.removeItem('lc-google-session');
-    });
-    setBaseLayer(layer,want);
+    setBaseLayer(null,want);paintCorrectionOverlay(false);
+    setBasemapNote('v3.2 • Google Maps');
     paintGoogleKeyStatus();
-    updateGoogleAttribution(session);
     if(announce)$('status').textContent='🗺️ Fundo do Google Maps ativo'+
       (want==='google'&&settings.traffic?', com trânsito ao vivo.':'.');
   }catch(e){
     if(seq!==basemapSeq)return;
-    try{const layer=await vectorLayer();if(seq===basemapSeq){setBaseLayer(layer,'vector');paintCorrectionOverlay(false)}}
-    catch(e2){if(seq===basemapSeq){setBaseLayer(osmLayer(),'osm');paintCorrectionOverlay(true)}}
-    paintGoogleKeyStatus('⚠️ O Google recusou a chave ('+e.message+'). Confira: Map Tiles API ativada, faturamento ligado e chave restrita a juniomoraes.github.io/*. Fundo corrigido sem chave por enquanto.');
+    hideGoogleBasemap();
+    try{const layer=await vectorLayer();if(seq===basemapSeq){setBaseLayer(layer,'vector');paintCorrectionOverlay(false);
+      setBasemapNote('v3.2 • mapa corrigido (Google não carregou)')}}
+    catch(e2){if(seq===basemapSeq){setBaseLayer(osmLayer(),'osm');paintCorrectionOverlay(true);
+      setBasemapNote('v3.2 • fundo reserva')}}
+    paintGoogleKeyStatus('⚠️ O Google não aceitou a chave ('+e.message+'). Confira se copiou a chave de demonstração inteira, sem espaços. Fundo corrigido de reserva por enquanto.');
     if(announce)$('status').textContent='Não consegui ligar o fundo do Google Maps; mantive o mapa das ruas corrigido. Veja o aviso em Configurações → Mapa.';
   }
 }
@@ -1386,7 +1429,7 @@ function paintSettings(){
   $('set-interval').value=String(settings.interval);
   $('set-follow').value=settings.follow;
   $('set-zoom').value=String(settings.zoom);
-  $('set-basemap').value=settings.basemap||'vector';
+  $('set-basemap').value=settings.basemap||'google';
   $('set-traffic').checked=!!settings.traffic;
   paintGoogleKeyStatus();
   $('set-vibrate').checked=!!settings.vibrate;
