@@ -41,7 +41,9 @@
   .hint{color:var(--muted);font-size:14px;line-height:1.45}
   .pin{width:30px;height:30px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:3px solid #fff;box-shadow:0 2px 8px #0009}
   .pin.junio{background:#22c55e}.pin.esposa{background:#f59e0b}
-  .avatar-marker{width:46px;height:46px;border-radius:50%;overflow:hidden;border:3px solid #fff;box-shadow:0 2px 10px #000a;background:#1f2937}
+  .fatima-label{background:transparent;border:0;pointer-events:none}
+.fatima-label span{display:inline-block;white-space:nowrap;color:#333;font:600 12px system-ui,sans-serif;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}
+.avatar-marker{width:46px;height:46px;border-radius:50%;overflow:hidden;border:3px solid #fff;box-shadow:0 2px 10px #000a;background:#1f2937}
   .avatar-marker.junio{border-color:#22c55e}.avatar-marker.esposa{border-color:#f59e0b}
   .avatar-marker img{width:100%;height:100%;object-fit:cover;display:block}
   .leaflet-div-icon{background:transparent;border:0}
@@ -265,7 +267,7 @@
     </div>
 
     <div class="group hint">
-      <strong>Sobre:</strong> Couple's Location, versão 2.7 — aplicativo exclusivo de Junio e Eliane.
+      <strong>Sobre:</strong> Couple's Location, versão 2.8 — aplicativo exclusivo de Junio e Eliane.
       <br><br>
       <strong>Limite importante:</strong> no navegador, o GPS só atualiza com o aplicativo aberto e a tela acesa. Se fechar o app ou bloquear a tela, o compartilhamento pausa e a última posição continua visível para o outro, com o tempo decorrido. Ao reabrir, ele retoma sozinho se a retomada automática estiver ligada.
     </div>
@@ -499,7 +501,19 @@ function fatimaCorrectionActive(){
     /nossa senhora de f/i.test(c.to||''));
 }
 let vectorStylePromise=null;
+function loadScript(src){return new Promise((resolve,reject)=>{
+  const s=document.createElement('script');s.src=src;
+  s.onload=resolve;s.onerror=reject;document.head.appendChild(s)})}
+async function ensureMaplibre(){
+  if(window.L&&typeof L.maplibreGL==='function')return;
+  const css=document.createElement('link');css.rel='stylesheet';
+  css.href='https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.0/dist/maplibre-gl.css';
+  document.head.appendChild(css);
+  await loadScript('https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.0/dist/maplibre-gl.js');
+  await loadScript('https://cdn.jsdelivr.net/npm/@maplibre/maplibre-gl-leaflet@0.1.4/leaflet-maplibre-gl.js');
+}
 async function vectorLayer(){
+  await ensureMaplibre();
   if(!window.L||typeof L.maplibreGL!=='function')throw new Error('maplibre-indisponivel');
   if(!vectorStylePromise){
     vectorStylePromise=fetch('https://tiles.openfreemap.org/styles/liberty')
@@ -547,6 +561,34 @@ async function vectorLayer(){
   return L.maplibreGL({style,
     attribution:'OpenFreeMap © OpenMapTiles Data from OpenStreetMap'});
 }
+
+// Reserva para aparelhos onde o mapa vetorial não carrega: sobre o fundo
+// comum, uma faixa na cor da rua cobre o nome errado desenhado e o nome
+// certo é escrito por cima, nos mesmos trechos.
+let correctionOverlay=null;
+function paintCorrectionOverlay(show){
+  if(correctionOverlay){map.removeLayer(correctionOverlay);correctionOverlay=null}
+  if(!show||!fatimaCorrectionActive())return;
+  const lines=[FATIMA_LINE,
+    [[-46.4859391,-23.6048195],[-46.4854959,-23.6050182],[-46.48472,-23.6057912]],
+    [[-46.48472,-23.6057912],[-46.4828065,-23.607983],[-46.4805834,-23.6100326]],
+    [[-46.4805834,-23.6100326],[-46.4797471,-23.6104807]]];
+  const labels=[[-23.60343,-46.48566,-84],[-23.60525,-46.48529,44],
+    [-23.60804,-46.48276,-51],[-23.61026,-46.48017,28]];
+  correctionOverlay=L.layerGroup();
+  for(const line of lines){
+    L.polyline(line.map(c=>[c[1],c[0]]),
+      {color:'#ffffff',weight:20,opacity:0.94,lineCap:'round'}).addTo(correctionOverlay);
+  }
+  for(const [lat,lng,deg] of labels){
+    L.marker([lat,lng],{interactive:false,icon:L.divIcon({className:'fatima-label',
+      iconSize:[220,16],iconAnchor:[110,8],
+      html:'<span style="transform:rotate('+deg+'deg)">Rua Nossa Senhora de Fátima</span>'})})
+      .addTo(correctionOverlay);
+  }
+  correctionOverlay.addTo(map);
+  for(const id of Object.keys(markers))markers[id].bringToFront();
+}
 function osmLayer(){
   return L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
     {maxZoom:19,attribution:'© OpenStreetMap'});
@@ -567,7 +609,7 @@ async function applyBasemap(announce){
     return applyBasemap(announce);
   }
   if(want==='osm'){
-    setBaseLayer(osmLayer(),'osm');
+    setBaseLayer(osmLayer(),'osm');paintCorrectionOverlay(true);
     paintGoogleKeyStatus();
     return;
   }
@@ -578,13 +620,13 @@ async function applyBasemap(announce){
     try{
       const layer=await vectorLayer();
       if(seq!==basemapSeq)return;
-      setBaseLayer(layer,'vector');
+      setBaseLayer(layer,'vector');paintCorrectionOverlay(false);
       paintGoogleKeyStatus();
       if(announce)$('status').textContent='🗺️ Mapa das ruas corrigido ativo: perto de vocês aparece Rua Nossa Senhora de Fátima.';
     }catch(e){
       if(seq!==basemapSeq)return;
-      setBaseLayer(osmLayer(),'osm');
-      if(announce)$('status').textContent='Não consegui carregar o mapa corrigido agora; mantive o OpenStreetMap.';
+      setBaseLayer(osmLayer(),'osm');paintCorrectionOverlay(true);
+      $('status').textContent='Mapa corrigido não carregou neste aparelho; cobri o nome errado e escrevi Rua Nossa Senhora de Fátima por cima.';
     }
     return;
   }
@@ -605,8 +647,8 @@ async function applyBasemap(announce){
       (want==='google'&&settings.traffic?', com trânsito ao vivo.':'.');
   }catch(e){
     if(seq!==basemapSeq)return;
-    try{const layer=await vectorLayer();if(seq===basemapSeq)setBaseLayer(layer,'vector')}
-    catch(e2){if(seq===basemapSeq)setBaseLayer(osmLayer(),'osm')}
+    try{const layer=await vectorLayer();if(seq===basemapSeq){setBaseLayer(layer,'vector');paintCorrectionOverlay(false)}}
+    catch(e2){if(seq===basemapSeq){setBaseLayer(osmLayer(),'osm');paintCorrectionOverlay(true)}}
     paintGoogleKeyStatus('⚠️ O Google recusou a chave ('+e.message+'). Confira: Map Tiles API ativada, faturamento ligado e chave restrita a juniomoraes.github.io/*. Fundo corrigido sem chave por enquanto.');
     if(announce)$('status').textContent='Não consegui ligar o fundo do Google Maps; mantive o mapa das ruas corrigido. Veja o aviso em Configurações → Mapa.';
   }
