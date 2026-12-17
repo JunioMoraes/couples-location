@@ -181,3 +181,28 @@ vista de trânsito ao vivo do Waze (ver versão 2.2).
   mapa corrigido sincroniza com a vista atual já na primeira abertura.
   Quem estava com fundo do Google selecionado mas sem chave passa a ver
   "Mapa das ruas corrigido" selecionado em Configurações → Mapa.
+
+## Versões 2.6 a 3.1 — nome da rua no fundo do mapa
+
+- Rótulo fixo **Rua Nossa Senhora de Fátima** desenhado sobre a rua no mapa
+  corrigido, correção estendida a toda a extensão da rua no bairro e
+  endereço em texto casando também "Luisa" com s.
+- Fundo de reserva: se o mapa vetorial corrigido não carregar no aparelho,
+  o app cobre o nome errado desenhado e escreve o nome certo por cima,
+  com uma notinha no canto do mapa mostrando a versão e o fundo em uso
+  (ex.: "v3.1 • fundo reserva").
+
+## Versões 3.2 e 3.3 — Google Maps como fundo padrão
+
+- **Google Maps é o fundo padrão**, pelo Maps JavaScript API oficial sob as
+  fotos, pinos e Meus Locais, com trânsito ao vivo opcional. O
+  **OpenStreetMap saiu das opções**; o mapa corrigido fica só como reserva
+  enquanto não há chave.
+- A chave pode ser a **chave de demonstração oficial do Google** (sem
+  cartão nem faturamento, limite de 100 carregamentos do mapa por dia),
+  colada em **Configurações → Mapa**. Ela fica só nos aparelhos, é
+  sincronizada criptografada para o outro celular e nunca vai para o
+  repositório.
+- Se o Google recusar a chave, o app avisa claramente e volta ao mapa
+  corrigido de reserva. A notinha no canto do mapa mostra a versão e o
+  fundo ativo (ex.: "v3.3 • Google Maps").
