@@ -265,7 +265,7 @@
     </div>
 
     <div class="group hint">
-      <strong>Sobre:</strong> Couple's Location, versão 2.4 — aplicativo exclusivo de Junio e Eliane.
+      <strong>Sobre:</strong> Couple's Location, versão 2.5 — aplicativo exclusivo de Junio e Eliane.
       <br><br>
       <strong>Limite importante:</strong> no navegador, o GPS só atualiza com o aplicativo aberto e a tela acesa. Se fechar o app ou bloquear a tela, o compartilhamento pausa e a última posição continua visível para o outro, com o tempo decorrido. Ao reabrir, ele retoma sozinho se a retomada automática estiver ligada.
     </div>
@@ -471,6 +471,8 @@ function setBaseLayer(layer,kind){
   if(baseLayer)map.removeLayer(baseLayer);
   baseLayer=layer;baseKind=kind;
   if(layer)layer.addTo(map);
+  setTimeout(()=>{try{map.invalidateSize();
+    map.setView(map.getCenter(),map.getZoom(),{animate:false})}catch(e){}},60);
   // Mantém fotos/pinos e Meus Locais sempre acima do fundo.
   for(const id of Object.keys(markers))markers[id].bringToFront();
   for(const id of Object.keys(placeMarkers)){
@@ -520,7 +522,9 @@ async function vectorLayer(){
       layout:{'symbol-placement':'line','text-field':['get','name'],
         'text-font':['Noto Sans Regular'],
         'text-size':['interpolate',['linear'],['zoom'],14,11,16,13,18,15],
-        'text-letter-spacing':0.02,'symbol-spacing':220},
+        'text-letter-spacing':0.02,'symbol-spacing':160,
+        'text-allow-overlap':true,'text-ignore-placement':true,
+        'text-keep-upright':false,'symbol-avoid-edges':false},
       paint:{'text-color':'#333333','text-halo-color':'#ffffff','text-halo-width':1.4}});
   }
   return L.maplibreGL({style,
@@ -545,6 +549,9 @@ async function applyBasemap(announce){
     setBaseLayer(osmLayer(),'osm');
     paintGoogleKeyStatus();
     return;
+  }
+  if(want.startsWith('google')&&!googleKey){
+    settings.basemap='vector';saveSettings();paintSettings();
   }
   if(want==='vector'||!googleKey){
     try{
