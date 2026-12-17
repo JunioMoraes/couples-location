@@ -269,7 +269,7 @@
     </div>
 
     <div class="group hint">
-      <strong>Sobre:</strong> Couple's Location, versão 3.2 — aplicativo exclusivo de Junio e Eliane.
+      <strong>Sobre:</strong> Couple's Location, versão 3.3 — aplicativo exclusivo de Junio e Eliane.
       <br><br>
       <strong>Limite importante:</strong> no navegador, o GPS só atualiza com o aplicativo aberto e a tela acesa. Se fechar o app ou bloquear a tela, o compartilhamento pausa e a última posição continua visível para o outro, com o tempo decorrido. Ao reabrir, ele retoma sozinho se a retomada automática estiver ligada.
     </div>
@@ -609,7 +609,18 @@ function repaintOverlayOnZoom(){if(correctionOverlay)paintCorrectionOverlay(true
 // demonstração): o mapa do Google roda embaixo, sincronizado com o
 // centro/zoom, e fotos, pinos e Meus Locais continuam por cima.
 let gmap=null,gmapTraffic=null,gmapLoadedKey='',gmapAuthFailed=false;
-window.gm_authFailure=()=>{gmapAuthFailed=true};
+window.gm_authFailure=()=>{
+  gmapAuthFailed=true;
+  if(baseKind.startsWith('google')){
+    hideGoogleBasemap();
+    vectorLayer().then(layer=>{setBaseLayer(layer,'vector');paintCorrectionOverlay(false);
+      setBasemapNote('v3.3 • mapa corrigido (chave do Google recusada)')})
+      .catch(()=>{setBaseLayer(osmLayer(),'osm');paintCorrectionOverlay(true);
+        setBasemapNote('v3.3 • fundo reserva (chave do Google recusada)')});
+    paintGoogleKeyStatus('⚠️ O Google recusou a chave colada. Confira se é a chave de demonstração gerada na sua conta e se copiou inteira, sem espaços.');
+    $('status').textContent='⚠️ O Google recusou a chave; mantive o mapa corrigido de reserva.';
+  }
+};
 async function loadGoogleMaps(){
   if(window.google&&google.maps&&google.maps.Map){
     if(gmapLoadedKey&&gmapLoadedKey!==googleKey)location.reload();
@@ -673,7 +684,7 @@ async function applyBasemap(announce){
   if(want==='osm'){
     hideGoogleBasemap();
     setBaseLayer(osmLayer(),'osm');paintCorrectionOverlay(true);
-    setBasemapNote('v3.2 • fundo reserva');
+    setBasemapNote('v3.3 • fundo reserva');
     paintGoogleKeyStatus();
     return;
   }
@@ -683,13 +694,13 @@ async function applyBasemap(announce){
       if(seq!==basemapSeq)return;
       hideGoogleBasemap();
       setBaseLayer(layer,'vector');paintCorrectionOverlay(false);
-      setBasemapNote('v3.2 • mapa corrigido (aguardando chave do Google)');
+      setBasemapNote('v3.3 • mapa corrigido (aguardando chave do Google)');
       paintGoogleKeyStatus();
       if(announce)$('status').textContent='🗺️ Mapa das ruas corrigido ativo: perto de vocês aparece Rua Nossa Senhora de Fátima.';
     }catch(e){
       if(seq!==basemapSeq)return;
       setBaseLayer(osmLayer(),'osm');paintCorrectionOverlay(true);
-      setBasemapNote('v3.2 • fundo reserva ('+(e&&e.message||'erro')+')');
+      setBasemapNote('v3.3 • fundo reserva ('+(e&&e.message||'erro')+')');
       $('status').textContent='Mapa corrigido não carregou neste aparelho; cobri o nome errado e escrevi Rua Nossa Senhora de Fátima por cima.';
     }
     return;
@@ -698,7 +709,7 @@ async function applyBasemap(announce){
     await showGoogleBasemap(want);
     if(seq!==basemapSeq)return;
     setBaseLayer(null,want);paintCorrectionOverlay(false);
-    setBasemapNote('v3.2 • Google Maps');
+    setBasemapNote('v3.3 • Google Maps');
     paintGoogleKeyStatus();
     if(announce)$('status').textContent='🗺️ Fundo do Google Maps ativo'+
       (want==='google'&&settings.traffic?', com trânsito ao vivo.':'.');
@@ -706,9 +717,9 @@ async function applyBasemap(announce){
     if(seq!==basemapSeq)return;
     hideGoogleBasemap();
     try{const layer=await vectorLayer();if(seq===basemapSeq){setBaseLayer(layer,'vector');paintCorrectionOverlay(false);
-      setBasemapNote('v3.2 • mapa corrigido (Google não carregou)')}}
+      setBasemapNote('v3.3 • mapa corrigido (Google não carregou)')}}
     catch(e2){if(seq===basemapSeq){setBaseLayer(osmLayer(),'osm');paintCorrectionOverlay(true);
-      setBasemapNote('v3.2 • fundo reserva')}}
+      setBasemapNote('v3.3 • fundo reserva')}}
     paintGoogleKeyStatus('⚠️ O Google não aceitou a chave ('+e.message+'). Confira se copiou a chave de demonstração inteira, sem espaços. Fundo corrigido de reserva por enquanto.');
     if(announce)$('status').textContent='Não consegui ligar o fundo do Google Maps; mantive o mapa das ruas corrigido. Veja o aviso em Configurações → Mapa.';
   }
