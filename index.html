@@ -265,7 +265,7 @@
     </div>
 
     <div class="group hint">
-      <strong>Sobre:</strong> Couple's Location, versão 2.6 — aplicativo exclusivo de Junio e Eliane.
+      <strong>Sobre:</strong> Couple's Location, versão 2.7 — aplicativo exclusivo de Junio e Eliane.
       <br><br>
       <strong>Limite importante:</strong> no navegador, o GPS só atualiza com o aplicativo aberto e a tela acesa. Se fechar o app ou bloquear a tela, o compartilhamento pausa e a última posição continua visível para o outro, com o tempo decorrido. Ao reabrir, ele retoma sozinho se a retomada automática estiver ligada.
     </div>
@@ -334,7 +334,7 @@ function saveCorrectionsLocal(){
   localStorage.setItem('lc-corrections-ts',String(correctionsTs));
 }
 function accentPattern(text){
-  const groups={a:'aàáâãä',e:'eèéêë',i:'iìíîï',o:'oòóôõö',u:'uùúûü',c:'cç',n:'nñ'};
+  const groups={a:'aàáâãä',e:'eèéêë',i:'iìíîï',o:'oòóôõö',u:'uùúûü',c:'cç',n:'nñ',s:'sz',z:'zs'};
   return [...text].map(ch=>{
     const low=ch.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
     if(groups[low])return '['+groups[low]+']';
@@ -492,8 +492,8 @@ const FATIMA_LINE=[[-46.4854959,-23.6050182],[-46.4854473,-23.6049761],
   [-46.4856612,-23.6034280],[-46.4857346,-23.6031005],[-46.4857849,-23.6028566],
   [-46.4858224,-23.6026170],[-46.4858472,-23.6024584],[-46.4858553,-23.6023558],
   [-46.4858593,-23.6022735],[-46.4858613,-23.6021924]];
-const FATIMA_AREA={type:'Polygon',coordinates:[[[-46.4861,-23.6052],
-  [-46.4851,-23.6052],[-46.4851,-23.6019],[-46.4861,-23.6019],[-46.4861,-23.6052]]]};
+const FATIMA_AREA={type:'Polygon',coordinates:[[[-46.4875,-23.6115],
+  [-46.4785,-23.6115],[-46.4785,-23.6019],[-46.4875,-23.6019],[-46.4875,-23.6115]]]};
 function fatimaCorrectionActive(){
   return corrections.some(c=>c&&/val penteado/i.test(c.from||'')&&
     /nossa senhora de f/i.test(c.to||''));
@@ -526,14 +526,21 @@ async function vectorLayer(){
         'text-allow-overlap':true,'text-ignore-placement':true,
         'text-keep-upright':false,'symbol-avoid-edges':false},
       paint:{'text-color':'#333333','text-halo-color':'#ffffff','text-halo-width':1.4}});
-    style.sources['correcao-fatima-ponto']={type:'geojson',data:{type:'Feature',
-      properties:{name:'Rua Nossa Senhora de Fátima'},
-      geometry:{type:'Point',coordinates:[-46.48566,-23.60343]}}};
+    style.sources['correcao-fatima-ponto']={type:'geojson',data:{type:'FeatureCollection',
+      features:[
+        {type:'Feature',properties:{name:'Rua Nossa Senhora de Fátima',rotate:-84},
+          geometry:{type:'Point',coordinates:[-46.48566,-23.60343]}},
+        {type:'Feature',properties:{name:'Rua Nossa Senhora de Fátima',rotate:44},
+          geometry:{type:'Point',coordinates:[-46.48529,-23.60525]}},
+        {type:'Feature',properties:{name:'Rua Nossa Senhora de Fátima',rotate:-51},
+          geometry:{type:'Point',coordinates:[-46.48276,-23.60804]}},
+        {type:'Feature',properties:{name:'Rua Nossa Senhora de Fátima',rotate:28},
+          geometry:{type:'Point',coordinates:[-46.48017,-23.61026]}}]}};
     style.layers.push({id:'correcao-fatima-label-ponto',type:'symbol',
-      source:'correcao-fatima-ponto',minzoom:15,
+      source:'correcao-fatima-ponto',minzoom:14,
       layout:{'text-field':['get','name'],'text-font':['Noto Sans Regular'],
-        'text-size':['interpolate',['linear'],['zoom'],15,12,17,14,19,16],
-        'text-letter-spacing':0.02,'text-rotate':-84,
+        'text-size':['interpolate',['linear'],['zoom'],14,11,17,14,19,16],
+        'text-letter-spacing':0.02,'text-rotate':['get','rotate'],
         'text-allow-overlap':true,'text-ignore-placement':true},
       paint:{'text-color':'#333333','text-halo-color':'#ffffff','text-halo-width':1.4}});
   }
@@ -555,6 +562,10 @@ function paintGoogleKeyStatus(extra){
 async function applyBasemap(announce){
   const seq=++basemapSeq;
   const want=settings.basemap||'vector';
+  if(want==='osm'&&fatimaCorrectionActive()){
+    settings.basemap='vector';saveSettings();paintSettings();
+    return applyBasemap(announce);
+  }
   if(want==='osm'){
     setBaseLayer(osmLayer(),'osm');
     paintGoogleKeyStatus();
