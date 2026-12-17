@@ -109,3 +109,19 @@ conta de backend.
   SOS/check-in, raio padrão de Meus Locais, tema claro/escuro, apagar
   meus dados deste aparelho e sobre/versão com os limites. Tudo persiste
   no aparelho.
+
+
+## Novidades da versão 2.1
+
+- **Endereço de cada um no app**: abaixo do mapa aparece o endereço
+  aproximado de Junio e de Eliane (geocodificação reversa do
+  OpenStreetMap/Nominatim), também no popup do pino/foto, no SOS e no
+  check-in. O endereço viaja criptografado junto com a posição.
+- **🛣️ Correção de nomes de rua** (em **Configurações**): o nome desenhado
+  no fundo do mapa vem do OpenStreetMap e pode estar errado — o app não
+  consegue reescrever o desenho do mapa, mas corrige o endereço que ele
+  mostra. Já vem cadastrada a correção pedida: “Maria Luíza do Val
+  Penteado” aparece como **Rua Nossa Senhora de Fátima** (com ou sem
+  acentos). Dá para adicionar/excluir correções; elas ficam salvas no
+  aparelho e são sincronizadas, criptografadas, para o outro celular
+  (tópico `correcoes`; versões antigas ignoram esse tópico).

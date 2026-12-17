@@ -64,6 +64,9 @@
   .photo-preview{width:64px;height:64px;border-radius:50%;object-fit:cover;border:3px solid #22c55e;background:#1f2937;display:none}
   .danger{background:#7f1d1d;color:#fff;width:100%;margin-top:14px}
   .neutral{background:#374151;color:#fff}
+  .addrbar{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px 14px;font-size:15px;line-height:1.55}
+  .addrbar b{color:#22c55e}.addrbar .who-addr{display:block}
+  .correction{border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin-top:8px;background:var(--stat);display:flex;justify-content:space-between;align-items:center;gap:10px}
   [hidden]{display:none!important}
 </style>
 </head>
@@ -105,6 +108,10 @@
       <button type="button" id="btn-both">👫 Os dois</button>
       <button type="button" id="btn-follow">🧭 Seguir: desligado</button>
     </div>
+  </div>
+  <div class="addrbar" id="addrbar">
+    <span class="who-addr">📍 <b>Junio:</b> <span id="addr-junio">endereço aparece quando a localização estiver ativa</span></span>
+    <span class="who-addr">📍 <b>Eliane:</b> <span id="addr-esposa">endereço aparece quando a localização estiver ativa</span></span>
   </div>
   <p class="hint" style="margin:-6px 2px 0">O zoom e o arrastar do mapa são seus: o app não desfaz mais o zoom a cada atualização. Use <strong>Seguir</strong> só se quiser que o mapa acompanhe automaticamente.</p>
 
@@ -204,13 +211,25 @@
     </div>
 
     <div class="group">
+      <h3>🛣️ Correção de nomes de rua</h3>
+      <p class="hint">O nome desenhado no fundo do mapa vem do OpenStreetMap e às vezes está errado. Aqui vocês corrigem: sempre que o endereço retornado contiver o nome errado, o app mostra o nome certo — no endereço de vocês, nos pinos, no SOS e no check-in. As correções ficam salvas neste aparelho e são sincronizadas, criptografadas, para o outro celular.</p>
+      <div id="corrections-list"></div>
+      <label for="corr-from">Nome errado (como aparece)</label>
+      <input id="corr-from" type="text" placeholder="Ex.: Maria Luíza do Val Penteado">
+      <label for="corr-to">Nome correto</label>
+      <input id="corr-to" type="text" placeholder="Ex.: Rua Nossa Senhora de Fátima">
+      <button class="btn neutral" id="corr-add" type="button" style="width:100%;margin-top:10px">Adicionar correção</button>
+      <p class="hint" id="corr-status"></p>
+    </div>
+
+    <div class="group">
       <h3>🧹 Meus dados</h3>
       <button class="btn danger" id="wipe" type="button">Apagar meus dados deste aparelho</button>
       <p class="hint">Apaga código, foto, locais salvos e configurações deste celular e para de compartilhar. Não apaga o que já está no outro celular.</p>
     </div>
 
     <div class="group hint">
-      <strong>Sobre:</strong> Couple's Location, versão 2.0 — aplicativo exclusivo de Junio e Eliane.
+      <strong>Sobre:</strong> Couple's Location, versão 2.1 — aplicativo exclusivo de Junio e Eliane.
       <br><br>
       <strong>Limite importante:</strong> no navegador, o GPS só atualiza com o aplicativo aberto e a tela acesa. Se fechar o app ou bloquear a tela, o compartilhamento pausa e a última posição continua visível para o outro, com o tempo decorrido. Ao reabrir, ele retoma sozinho se a retomada automática estiver ligada.
     </div>
@@ -262,6 +281,79 @@ const photos={
   junio:localStorage.getItem('lc-photo-junio')||'',
   esposa:localStorage.getItem('lc-photo-esposa')||''
 };
+
+// ---- Correção de nomes de rua ----
+// O fundo do mapa (OpenStreetMap) pode trazer nome de rua errado; o endereço
+// que o app mostra passa por estas correções (de -> para), sem acento/caixa.
+const DEFAULT_CORRECTIONS=[{from:'Maria Luíza do Val Penteado',to:'Rua Nossa Senhora de Fátima'}];
+let corrections=null, correctionsTs=0;
+try{corrections=JSON.parse(localStorage.getItem('lc-corrections')||'null')}catch(e){}
+if(!Array.isArray(corrections))corrections=JSON.parse(JSON.stringify(DEFAULT_CORRECTIONS));
+correctionsTs=parseInt(localStorage.getItem('lc-corrections-ts')||'0',10)||0;
+const addresses={junio:'',esposa:''};
+function saveCorrectionsLocal(){
+  localStorage.setItem('lc-corrections',JSON.stringify(corrections));
+  localStorage.setItem('lc-corrections-ts',String(correctionsTs));
+}
+function accentPattern(text){
+  const groups={a:'aàáâãä',e:'eèéêë',i:'iìíîï',o:'oòóôõö',u:'uùúûü',c:'cç',n:'nñ'};
+  return [...text].map(ch=>{
+    const low=ch.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+    if(groups[low])return '['+groups[low]+']';
+    return ch.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  }).join('');
+}
+function applyCorrections(text){
+  if(!text)return text;
+  let out=String(text);
+  for(const c of corrections){
+    if(!c||!c.from||!c.to)continue;
+    // Consome um prefixo "Rua/R./Av." antes do nome errado quando o nome
+    // correto já traz o tipo da via, para não duplicar ("Rua Rua ...").
+    const prefix=/^(rua|avenida|av\.|alameda|travessa|estrada)\s/i.test(c.to)
+      ?'(?:rua|r\.|avenida|av\.|alameda|travessa|estrada)\\s+':'';
+    const re=new RegExp('(?:'+prefix+')?'+accentPattern(c.from),'gi');
+    out=out.replace(re,c.to);
+  }
+  return out;
+}
+function paintAddresses(){
+  for(const id of ['junio','esposa']){
+    const el=$('addr-'+id); if(!el)continue;
+    el.textContent=addresses[id]||'endereço aparece quando a localização estiver ativa';
+  }
+}
+function setAddress(person,text){
+  const fixed=applyCorrections(text||'');
+  if(addresses[person]===fixed)return;
+  addresses[person]=fixed;paintAddresses();
+  if(markers[person])markers[person].setPopupContent(
+    '<strong>'+displayName(person)+'</strong>'+(fixed?'<br>📍 '+esc(fixed):''));
+}
+// Geocodificação reversa (Nominatim/OSM), com freio para não abusar do serviço:
+// só busca de novo se a pessoa andou 50 m ou passaram 60 s.
+const lastGeo={};
+async function maybeReverse(person,pos){
+  if(!pos||typeof pos.lat!=='number')return;
+  const prev=lastGeo[person];
+  if(prev&&(Date.now()-prev.ts<60000&&haversine(prev,pos)<50))return;
+  if(prev&&prev.pending)return;
+  lastGeo[person]={lat:pos.lat,lng:pos.lng,ts:Date.now(),pending:true};
+  try{
+    const url='https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1&accept-language=pt-BR&lat='+pos.lat+'&lon='+pos.lng;
+    const resp=await fetch(url,{headers:{'Accept':'application/json'}});
+    if(!resp.ok)throw new Error('geo');
+    const data=await resp.json();
+    const a=data.address||{};
+    const road=a.road||a.pedestrian||a.footway||a.path||'';
+    const parts=[road+(a.house_number?', '+a.house_number:''),
+      a.suburb||a.neighbourhood||'',a.city||a.town||a.village||'']
+      .filter(Boolean);
+    const text=parts.length?parts.join(' — '):(data.display_name||'');
+    if(text)setAddress(person,text);
+  }catch(e){/* sem endereço agora; tenta de novo no próximo ciclo */}
+  finally{if(lastGeo[person])lastGeo[person].pending=false}
+}
 
 // ---- Configurações (persistidas no aparelho) ----
 const DEFAULT_SETTINGS={autoResume:true,wakeLock:true,accuracy:'high',interval:5,
@@ -363,8 +455,10 @@ function iconFor(person){
 function markerFor(person,lat,lng){
   if(!markers[person]){
     markers[person]=L.marker([lat,lng],{icon:iconFor(person)}).addTo(map)
-      .bindPopup(displayName(person));
+      .bindPopup('<strong>'+displayName(person)+'</strong>'+
+        (addresses[person]?'<br>📍 '+esc(addresses[person]):''));
   }else markers[person].setLatLng([lat,lng]);
+  maybeReverse(person,{lat,lng});
 }
 function refreshMarkerIcon(person){
   if(markers[person])markers[person].setIcon(iconFor(person));
@@ -450,10 +544,12 @@ async function ensureConnected(){
         client.subscribe(topicBase+'/locais',{qos:1});
         client.subscribe(topicBase+'/foto-junio',{qos:1});
         client.subscribe(topicBase+'/foto-esposa',{qos:1});
+        client.subscribe(topicBase+'/correcoes',{qos:1});
         // Ao (re)conectar: republica locais, foto e última posição.
         publishPlaces();
+        publishCorrections();
         if(validPhoto(photos[who]))publishPhoto(photos[who]);
-        if(sharing&&me)publish({type:'pos',lat:me.lat,lng:me.lng,acc:me.acc,battery:null});
+        if(sharing&&me)publish({type:'pos',lat:me.lat,lng:me.lng,acc:me.acc,addr:addresses[who]||'',battery:null});
         paintShareState();
         if(!settled){settled=true;resolve(true)}
       });
@@ -461,6 +557,7 @@ async function ensureConnected(){
         try{
           const msg=await decryptPayload(payload.toString());
           if(msg.type==='places'){receivePlaces(msg);return}
+          if(msg.type==='corrections'){receiveCorrections(msg);return}
           if(msg.type==='photo'){receivePhoto(msg);return}
           if(msg.who===who)return;
           handlePartner(msg);
@@ -504,6 +601,7 @@ function handlePartner(msg){
   }
   if(typeof msg.lat==='number'){
     partner=msg;
+    if(msg.addr)setAddress(msg.who,msg.addr);
     markerFor(msg.who,msg.lat,msg.lng);
     if(settings.follow==='partner'||settings.follow==='both')applyFollow();
     else if(!firstFixDone&&!me&&!savedView){firstFixDone=true;centerOn(partner)}
@@ -512,11 +610,11 @@ function handlePartner(msg){
   if(msg.type==='sos'){
     const a=$('alert');
     a.style.display='block';
-    a.innerHTML='🆘 SOS de '+name+'! '+(typeof msg.lat==='number'
+    a.innerHTML='🆘 SOS de '+name+'! '+(addresses[msg.who]?'📍 '+esc(addresses[msg.who])+' ':'')+(typeof msg.lat==='number'
       ?'<a href="https://www.google.com/maps/dir/?api=1&destination='+msg.lat+','+msg.lng+'" target="_blank" rel="noopener">Ir até lá agora</a>':'');
     notifyUser('🆘 SOS de '+name,'Toque para abrir o Couple\'s Location.');
   }else if(msg.type==='checkin'){
-    $('status').textContent='💙 '+name+' fez check-in: “Estou bem” às '+new Date(msg.ts).toLocaleTimeString('pt-BR');
+    $('status').textContent='💙 '+name+' fez check-in: “Estou bem” às '+new Date(msg.ts).toLocaleTimeString('pt-BR')+(addresses[msg.who]?' — 📍 '+addresses[msg.who]:'');
     notifyUser('💙 '+name+' está bem','Check-in recebido no Couple\'s Location.');
   }else if(msg.type==='pos'){
     $('status').textContent='Recebendo a localização de '+name+' ✓';
@@ -747,7 +845,7 @@ async function sendPosition(pos,force){
   const moved=lastSentPos?haversine(me,lastSentPos):9999;
   if(!force&&now-lastSent<(settings.interval*1000)&&moved<10)return;
   lastSent=now;lastSentPos={...me};
-  await publish({type:'pos',lat:me.lat,lng:me.lng,acc:me.acc,
+  await publish({type:'pos',lat:me.lat,lng:me.lng,acc:me.acc,addr:addresses[who]||'',
     speed:pos.coords.speed,battery:await batteryLevel()});
 }
 function gpsOptions(){
@@ -808,7 +906,7 @@ setInterval(async()=>{
   }
   if(me&&connected){
     lastSent=Date.now();
-    await publish({type:'pos',lat:me.lat,lng:me.lng,acc:me.acc,battery:await batteryLevel()});
+    await publish({type:'pos',lat:me.lat,lng:me.lng,acc:me.acc,addr:addresses[who]||'',battery:await batteryLevel()});
   }
   paintShareState();
 },15000);
@@ -818,7 +916,7 @@ document.addEventListener('visibilitychange',async()=>{
   if(sharing){
     await acquireWakeLock();
     if(watchId==null)startWatch();
-    if(me)publish({type:'pos',lat:me.lat,lng:me.lng,acc:me.acc,battery:null});
+    if(me)publish({type:'pos',lat:me.lat,lng:me.lng,acc:me.acc,addr:addresses[who]||'',battery:null});
   }
   if(who&&$('code').value.trim().length>=10)ensureConnected();
 });
@@ -831,7 +929,7 @@ function oneShot(type){
       await publish({type,...extra,battery:await batteryLevel()});
       resolve();
     };
-    if(me)return send({lat:me.lat,lng:me.lng,acc:me.acc});
+    if(me)return send({lat:me.lat,lng:me.lng,acc:me.acc,addr:addresses[who]||''});
     navigator.geolocation.getCurrentPosition(
       pos=>send({lat:pos.coords.latitude,lng:pos.coords.longitude,acc:pos.coords.accuracy}),
       ()=>send({}),{enableHighAccuracy:true,timeout:15000});
@@ -852,6 +950,58 @@ $('sos').onclick=async()=>{
   $('status').textContent='🆘 SOS enviado com sua localização.';
 };
 
+// ---- Correções de rua: sincronização e tela ----
+async function publishCorrections(){
+  if(!client||!connected||!key||!topicBase)return false;
+  const payload=await encryptPayload({type:'corrections',who,ts:correctionsTs,corrections});
+  client.publish(topicBase+'/correcoes',payload,{qos:1,retain:true});
+  return true;
+}
+function receiveCorrections(msg){
+  if(!Array.isArray(msg.corrections)||typeof msg.ts!=='number')return;
+  if(msg.ts<=correctionsTs)return; // vale a lista mais recente
+  corrections=msg.corrections.filter(c=>c&&c.from&&c.to).slice(0,50);
+  correctionsTs=msg.ts;saveCorrectionsLocal();
+  renderCorrections();
+  // Reaplica nos endereços já mostrados.
+  for(const id of ['junio','esposa'])
+    if(addresses[id])setAddress(id,addresses[id]);
+}
+async function updateCorrections(next,statusText){
+  corrections=next;correctionsTs=Date.now();saveCorrectionsLocal();
+  renderCorrections();
+  for(const id of ['junio','esposa'])
+    if(addresses[id]){const cur=addresses[id];addresses[id]='';setAddress(id,cur)}
+  // Busca o endereço de novo para a correção valer já, sem esperar andar.
+  delete lastGeo.junio;delete lastGeo.esposa;
+  if(me)maybeReverse(who,me);
+  if(partner)maybeReverse(partner.who,partner);
+  const sent=await ensureConnected().then(ok=>ok?publishCorrections():false);
+  $('corr-status').textContent=statusText+(sent
+    ?' Sincronizado, criptografado, para o outro celular ✓'
+    :' Salvo neste aparelho; sincroniza quando conectar com o código do casal.');
+}
+function renderCorrections(){
+  const list=$('corrections-list'); if(!list)return;
+  list.innerHTML=corrections.length?corrections.map((c,i)=>
+    '<div class="correction"><span>“'+esc(c.from)+'” → <strong>'+esc(c.to)+'</strong></span>'+
+    '<button class="btn small del" type="button" data-corr-del="'+i+'">Excluir</button></div>').join('')
+    :'<p class="hint">Nenhuma correção cadastrada.</p>';
+  list.querySelectorAll('[data-corr-del]').forEach(b=>b.onclick=()=>{
+    const next=corrections.filter((_,i)=>i!==parseInt(b.dataset.corrDel,10));
+    updateCorrections(next,'Correção excluída.');
+  });
+}
+$('corr-add').onclick=()=>{
+  const from=$('corr-from').value.trim(),to=$('corr-to').value.trim();
+  if(!from||!to){alert('Preencha o nome errado e o nome correto.');return}
+  const norm=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  const next=corrections.filter(c=>norm(c.from)!==norm(from));
+  next.push({from,to});
+  $('corr-from').value='';$('corr-to').value='';
+  updateCorrections(next,'Correção adicionada: “'+from+'” agora aparece como “'+to+'”.');
+};
+
 // ---- Tela de Configurações ----
 function paintCodeMasked(){
   const code=$('code').value.trim();
@@ -869,7 +1019,7 @@ function paintSettings(){
   $('set-radius').value=String(settings.radius);
   $('place-radius').value=String(settings.radius);
   $('set-theme').value=settings.theme;
-  paintCodeMasked();paintPhotoPreview();
+  paintCodeMasked();paintPhotoPreview();renderCorrections();
 }
 $('open-settings').onclick=()=>{
   const card=$('settings-card');
@@ -906,7 +1056,7 @@ $('change-code').onclick=async()=>{
   if(await ensureConnected()){
     if(validPhoto(photos[who]))publishPhoto(photos[who]);
     publishPlaces();
-    if(sharing&&me)publish({type:'pos',lat:me.lat,lng:me.lng,acc:me.acc,battery:null});
+    if(sharing&&me)publish({type:'pos',lat:me.lat,lng:me.lng,acc:me.acc,addr:addresses[who]||'',battery:null});
     $('status').textContent='🔐 Código trocado neste celular. Peça para o outro celular usar o mesmo código novo.';
   }
   paintCodeMasked();
@@ -915,7 +1065,7 @@ $('wipe').onclick=async()=>{
   if(!confirm('Apagar código, foto, locais e configurações deste aparelho e parar de compartilhar?'))return;
   if(sharing)await $('stop').onclick();
   ['lc-who','lc-code','lc-sharing','lc-settings','lc-places','lc-places-deleted',
-   'lc-photo-junio','lc-photo-esposa','lc-mapview'].forEach(k=>localStorage.removeItem(k));
+   'lc-photo-junio','lc-photo-esposa','lc-mapview','lc-corrections','lc-corrections-ts'].forEach(k=>localStorage.removeItem(k));
   location.reload();
 };
 
@@ -925,6 +1075,8 @@ paintWho();
 paintSettings();
 setFollow(settings.follow,false);
 renderPlaces();
+paintAddresses();
+renderCorrections();
 paintShareState();
 if(who&&$('code').value.trim().length>=10){
   ensureConnected().then(ok=>{
