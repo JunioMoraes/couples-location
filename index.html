@@ -128,7 +128,8 @@
       <button type="button" id="waze-partner">❤️ <span id="waze-partner-name">Parceiro</span></button>
       <button type="button" id="waze-refresh">🔄 Recentralizar</button>
     </div>
-    <iframe class="waze-frame" id="waze-frame" title="Mapa ao vivo do Waze com trânsito" loading="lazy" allowfullscreen></iframe>
+    <iframe class="waze-frame" id="waze-frame" title="Mapa ao vivo do Waze com trânsito" allow="geolocation; fullscreen" allowfullscreen></iframe>
+    <a class="btn ok" id="waze-open" href="#" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none;margin-top:10px">↗ Abrir o trânsito em tela cheia</a>
     <p class="hint" id="waze-status"></p>
   </section>
 
@@ -482,10 +483,12 @@ function loadWaze(center){
     const c=map.getCenter();pos={lat:c.lat,lng:c.lng};label='centro do mapa principal';
   }
   const zoom=Math.min(17,Math.max(14,map.getZoom()||16));
-  $('waze-frame').src='https://embed.waze.com/pt-BR/iframe?zoom='+zoom+
+  const url='https://embed.waze.com/pt-BR/iframe?zoom='+zoom+
     '&lat='+pos.lat+'&lon='+pos.lng+'&pin=1';
+  $('waze-frame').src=url;
+  $('waze-open').href=url;
   $('waze-status').textContent='Centrado em '+label+
-    ' — trânsito e alertas do Waze em tempo real. Toque em 🔄 Recentralizar para atualizar o centro com a posição mais recente.';
+    ' — trânsito e alertas do Waze em tempo real. Toque em 🔄 Recentralizar para atualizar o centro com a posição mais recente. Se o mapa ficar em branco aqui dentro, toque em ↗ Abrir o trânsito em tela cheia.';
 }
 $('btn-waze').onclick=()=>{
   const card=$('waze-card');

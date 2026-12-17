@@ -136,4 +136,7 @@ vista de trânsito ao vivo do Waze (ver versão 2.2).
   centro com a posição mais recente). O Waze incorporado só aceita um centro
   com um pino por vez — as fotos dos dois continuam no mapa principal. A
   vista só carrega quando é aberta (a posição do centro é enviada ao Waze
-  para montar o mapa) e para ao fechar; não recarrega sozinha.
+  para montar o mapa) e para ao fechar; não recarrega sozinha. Se o mapa
+  incorporado ficar em branco em algum navegador, o botão
+  **↗ Abrir o trânsito em tela cheia** abre a mesma vista do Waze em
+  página inteira.
