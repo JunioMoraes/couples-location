@@ -1,6 +1,6 @@
 # 📍 Couple's Location
 
-Aplicativo web exclusivo (PWA instalável) para Junio e sua esposa compartilharem
+Aplicativo web exclusivo (PWA instalável) para Junio e Eliane compartilharem
 a localização em tempo real, por segurança. Sem Google Maps, sem Life360 e sem
 conta de backend.
 
@@ -9,15 +9,24 @@ conta de backend.
 1. Os dois abrem o link do aplicativo no celular (Chrome no Android).
 2. Para instalar na tela inicial: menu **⋮ do Chrome → Adicionar à tela inicial**
    (ou **Instalar app**). Fica com ícone próprio, como um aplicativo.
-3. Cada um escolhe quem é neste celular: **Junio** ou **Esposa**.
+3. Cada um escolhe quem é neste celular: **Junio** ou **Eliane**.
 4. Os dois digitam **exatamente o mesmo código secreto do casal**
    (uma frase longa, só de vocês, com pelo menos 10 caracteres).
 5. Cada um toca em **▶ Compartilhar minha localização** e aceita a permissão
    de localização do navegador.
-6. Pronto: os dois pinos aparecem no mapa (Junio verde, Esposa âmbar), com
+6. Pronto: os dois pinos aparecem no mapa (Junio verde, Eliane âmbar), com
    distância entre vocês, precisão do GPS, bateria e última atualização.
 7. Botões extras: **💙 Estou bem** (check-in) e **🆘 SOS** (alerta em
    destaque no celular do outro, com link de rota até o local).
+8. **📌 Meus Locais**: salvem os locais que mais frequentam (Casa, Trabalho…)
+   a partir da posição atual ou por coordenadas, com raio de 100–500 m
+   (padrão 150 m). Cada local mostra a distância até Junio e até Eliane e
+   avisa quando um dos dois está dentro do raio. Dá para ver no mapa e
+   excluir. Os locais ficam salvos no aparelho e são **sincronizados entre
+   os dois celulares pelo mesmo canal criptografado** (tópico separado
+   `locais`, mesmo código do casal): criar ou excluir num celular aparece
+   no outro. Versões antigas do app ignoram esse tópico e continuam
+   funcionando normalmente.
 
 ## Como a sincronização funciona (sem backend próprio)
 

@@ -33,6 +33,13 @@
   .hint{color:#d1d5db;font-size:14px;line-height:1.45}
   .pin{width:30px;height:30px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:3px solid #fff;box-shadow:0 2px 8px #0009}
   .pin.junio{background:#22c55e}.pin.esposa{background:#f59e0b}
+  select{width:100%;padding:13px;border-radius:10px;border:1px solid #4b5563;background:#030712;color:#fff;font-size:16px}
+  .place{border:1px solid #374151;border-radius:12px;padding:12px;margin-top:10px;background:#030712}
+  .place h3{margin:0 0 6px;font-size:17px}.place .meta{color:#d1d5db;font-size:14px;line-height:1.5}
+  .badge{display:inline-block;background:#14532d;color:#bbf7d0;border-radius:999px;padding:3px 10px;font-size:13px;font-weight:700;margin:2px 4px 2px 0}
+  .place .row{margin-top:8px}.small{padding:10px;font-size:14px}
+  .view{background:#0ea5e9;color:#fff}.del{background:#7f1d1d;color:#fff}
+  .coords{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   a{color:#7dd3fc}
 </style>
 </head>
@@ -48,7 +55,7 @@
     <label>Quem é você neste celular?</label>
     <div class="who">
       <button type="button" id="who-junio">Junio</button>
-      <button type="button" id="who-esposa">Esposa</button>
+      <button type="button" id="who-esposa">Eliane</button>
     </div>
     <label for="code">Código secreto do casal</label>
     <input id="code" type="password" autocomplete="off" placeholder="Ex.: uma frase só de vocês dois">
@@ -68,9 +75,32 @@
     <div class="stat"><span>Conexão</span><b id="conn">—</b></div>
     <div class="stat"><span>Distância entre vocês</span><b id="dist">—</b></div>
     <div class="stat"><span>Minha precisão</span><b id="myacc">—</b></div>
-    <div class="stat"><span>Parceiro(a): última atualização</span><b id="partner-age">—</b></div>
-    <div class="stat"><span>Parceiro(a): precisão</span><b id="partner-acc">—</b></div>
-    <div class="stat"><span>Parceiro(a): bateria</span><b id="partner-batt">—</b></div>
+    <div class="stat"><span id="partner-name-age">Outro celular: última atualização</span><b id="partner-age">—</b></div>
+    <div class="stat"><span id="partner-name-acc">Outro celular: precisão</span><b id="partner-acc">—</b></div>
+    <div class="stat"><span id="partner-name-batt">Outro celular: bateria</span><b id="partner-batt">—</b></div>
+  </section>
+
+  <section class="card" id="places-card">
+    <h2 style="margin:0">📌 Meus Locais</h2>
+    <p class="hint">Salvem os locais que vocês mais frequentam (Casa, Trabalho…). Os locais ficam salvos neste aparelho e são sincronizados, criptografados com o código do casal, para o outro celular. Quando Junio ou Eliane estiver dentro do raio de um local salvo, aparece aqui e no mapa.</p>
+    <div id="places-status" class="hint"></div>
+    <label for="place-name">Nome do local</label>
+    <input id="place-name" type="text" placeholder="Ex.: Casa, Trabalho, Academia">
+    <label for="place-radius">Raio do local</label>
+    <select id="place-radius">
+      <option value="100">100 m</option>
+      <option value="150" selected>150 m (recomendado)</option>
+      <option value="300">300 m</option>
+      <option value="500">500 m</option>
+    </select>
+    <button class="btn primary" id="place-save-current">Salvar minha posição atual como local</button>
+    <label>Ou salvar por coordenadas</label>
+    <div class="coords">
+      <input id="place-lat" type="text" inputmode="decimal" placeholder="Latitude (ex.: -23,5505)">
+      <input id="place-lng" type="text" inputmode="decimal" placeholder="Longitude (ex.: -46,6333)">
+    </div>
+    <button class="btn stop" id="place-save-coords">Salvar local pelas coordenadas</button>
+    <div id="places-list"></div>
   </section>
 
   <section class="card hint">
@@ -86,17 +116,24 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt'];
+// Identidade interna 'esposa' mantida por compatibilidade com aparelhos que
+// já salvaram a escolha e com o tópico do canal; o nome exibido é Eliane.
 let who=localStorage.getItem('lc-who')||'';
 let client=null, key=null, topicBase=null, watchId=null, wakeLock=null;
 let me=null, partner=null, lastSent=0, lastSentPos=null, sosArmed=false, brokerIdx=0;
 
 $('code').value=localStorage.getItem('lc-code')||'';
+const displayName=id=>id==='junio'?'Junio':'Eliane';
 function paintWho(){
   $('who-junio').classList.toggle('sel',who==='junio');
   $('who-esposa').classList.toggle('sel',who==='esposa');
+  const other=who==='junio'?'Eliane':(who==='esposa'?'Junio':'Outro celular');
+  $('partner-name-age').textContent=other+': última atualização';
+  $('partner-name-acc').textContent=other+': precisão';
+  $('partner-name-batt').textContent=other+': bateria';
 }
-$('who-junio').onclick=()=>{who='junio';localStorage.setItem('lc-who',who);paintWho()};
-$('who-esposa').onclick=()=>{who='esposa';localStorage.setItem('lc-who',who);paintWho()};
+$('who-junio').onclick=()=>{who='junio';localStorage.setItem('lc-who',who);paintWho();renderPlaces()};
+$('who-esposa').onclick=()=>{who='esposa';localStorage.setItem('lc-who',who);paintWho();renderPlaces()};
 paintWho();
 
 const map=L.map('map').setView([-23.55,-46.63],12);
@@ -106,7 +143,7 @@ function markerFor(person,lat,lng){
   if(!markers[person]){
     const icon=L.divIcon({className:'',html:`<div class="pin ${person}"></div>`,iconSize:[30,30],iconAnchor:[15,28]});
     markers[person]=L.marker([lat,lng],{icon}).addTo(map)
-      .bindPopup(person==='junio'?'Junio':'Esposa');
+      .bindPopup(displayName(person));
   }else markers[person].setLatLng([lat,lng]);
 }
 function fit(){
@@ -132,7 +169,7 @@ function refreshStats(){
     $('partner-batt').textContent=(partner.battery==null?'—':partner.battery+'%');
   }
 }
-setInterval(refreshStats,5000);
+setInterval(()=>{refreshStats();renderPlaces()},5000);
 
 // ---- Criptografia (WebCrypto) ----
 const enc=new TextEncoder(), dec=new TextDecoder();
@@ -163,7 +200,7 @@ async function decryptPayload(text){
 // ---- MQTT ----
 async function ensureConnected(){
   const code=$('code').value.trim();
-  if(!who){alert('Escolha quem é você neste celular: Junio ou Esposa.');return false}
+  if(!who){alert('Escolha quem é você neste celular: Junio ou Eliane.');return false}
   if(code.length<10){alert('O código do casal precisa ter pelo menos 10 caracteres. Usem uma frase só de vocês.');return false}
   localStorage.setItem('lc-code',code);
   if(client&&client.connected)return true;
@@ -181,11 +218,13 @@ async function ensureConnected(){
         $('conn').textContent='Conectado ✓';
         client.subscribe(topicBase+'/junio',{qos:1});
         client.subscribe(topicBase+'/esposa',{qos:1});
-        if(!settled){settled=true;resolve(true)}
+        client.subscribe(topicBase+'/locais',{qos:1});
+        if(!settled){settled=true;resolve(true);publishPlaces()}
       });
       client.on('message',async(topic,payload)=>{
         try{
           const msg=await decryptPayload(payload.toString());
+          if(msg.type==='places'){receivePlaces(msg);return}
           if(msg.who===who)return; // ignora a própria posição
           handlePartner(msg);
         }catch(e){/* mensagem de outro código ou inválida: ignora */}
@@ -208,7 +247,7 @@ async function publish(obj){
   return true;
 }
 function handlePartner(msg){
-  const name=msg.who==='junio'?'Junio':'Esposa';
+  const name=displayName(msg.who);
   if(msg.type==='stop'){
     $('status').textContent=name+' parou de compartilhar a localização.';
     return;
@@ -216,7 +255,7 @@ function handlePartner(msg){
   if(typeof msg.lat==='number'){
     partner=msg;
     markerFor(msg.who,msg.lat,msg.lng);
-    fit();refreshStats();
+    fit();refreshStats();renderPlaces();
   }
   if(msg.type==='sos'){
     const a=$('alert');
@@ -231,13 +270,147 @@ function handlePartner(msg){
   }
 }
 
+
+// ---- Meus Locais ----
+// Salvos no aparelho (localStorage) e sincronizados criptografados pelo mesmo
+// canal MQTT (tópico /locais). Versões antigas do app não assinam esse tópico,
+// então não quebram. Exclusões viajam como "tombstones" (ids apagados).
+let places=[];
+let deletedPlaceIds=[];
+try{places=JSON.parse(localStorage.getItem('lc-places')||'[]')}catch(e){places=[]}
+try{deletedPlaceIds=JSON.parse(localStorage.getItem('lc-places-deleted')||'[]')}catch(e){deletedPlaceIds=[]}
+const placeMarkers={};
+function savePlacesLocal(){
+  localStorage.setItem('lc-places',JSON.stringify(places));
+  localStorage.setItem('lc-places-deleted',JSON.stringify(deletedPlaceIds));
+}
+function esc(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function personPos(id){
+  if(who===id)return me;
+  if(partner&&partner.who===id)return partner;
+  return null;
+}
+function renderPlaces(){
+  const list=$('places-list'); if(!list)return;
+  // marcadores/círculos no mapa
+  const seen=new Set();
+  for(const pl of places){
+    seen.add(pl.id);
+    if(!placeMarkers[pl.id]){
+      const m=L.marker([pl.lat,pl.lng]).addTo(map).bindPopup('📌 '+esc(pl.name));
+      const c=L.circle([pl.lat,pl.lng],{radius:pl.radius||150,color:'#f59e0b',weight:2,fillOpacity:.12}).addTo(map);
+      placeMarkers[pl.id]={m,c};
+    }else{
+      placeMarkers[pl.id].m.setLatLng([pl.lat,pl.lng]).setPopupContent('📌 '+esc(pl.name));
+      placeMarkers[pl.id].c.setLatLng([pl.lat,pl.lng]).setRadius(pl.radius||150);
+    }
+  }
+  for(const id of Object.keys(placeMarkers)){
+    if(!seen.has(id)){map.removeLayer(placeMarkers[id].m);map.removeLayer(placeMarkers[id].c);delete placeMarkers[id]}
+  }
+  if(!places.length){
+    list.innerHTML='<p class="hint">Nenhum local salvo ainda. Quando estiverem em casa ou no trabalho, salvem a posição atual com um nome.</p>';
+    $('places-status').innerHTML='';
+    return;
+  }
+  const inside=[];
+  list.innerHTML=places.map(pl=>{
+    const rows=['junio','esposa'].map(id=>{
+      const pos=personPos(id);
+      if(!pos)return displayName(id)+': sem posição ainda';
+      const d=haversine(pos,pl);
+      const isIn=d<=(pl.radius||150);
+      if(isIn)inside.push(displayName(id)+' está em '+pl.name);
+      return displayName(id)+': '+(isIn?'<strong>está aqui ✓</strong>':'a '+fmtDist(d));
+    }).join(' · ');
+    const badges=['junio','esposa'].filter(id=>{
+      const pos=personPos(id);return pos&&haversine(pos,pl)<=(pl.radius||150);
+    }).map(id=>'<span class="badge">'+displayName(id)+' está aqui</span>').join('');
+    return '<div class="place"><h3>📌 '+esc(pl.name)+'</h3>'+badges+
+      '<div class="meta">Raio: '+(pl.radius||150)+' m<br>'+rows+'</div>'+
+      '<div class="row"><button class="btn small view" data-view="'+pl.id+'">Ver no mapa</button>'+
+      '<button class="btn small del" data-del="'+pl.id+'">Excluir</button></div></div>';
+  }).join('');
+  $('places-status').innerHTML=inside.length
+    ? inside.map(t=>'<span class="badge">📍 '+esc(t)+'</span>').join('') : '';
+  list.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{
+    const pl=places.find(x=>x.id===b.dataset.view);
+    if(pl){map.setView([pl.lat,pl.lng],16);placeMarkers[pl.id].m.openPopup();
+      document.getElementById('map').scrollIntoView({behavior:'smooth'});}
+  });
+  list.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{
+    const pl=places.find(x=>x.id===b.dataset.del);
+    if(!pl||!confirm('Excluir o local "'+pl.name+'" dos dois celulares?'))return;
+    places=places.filter(x=>x.id!==pl.id);
+    if(!deletedPlaceIds.includes(pl.id))deletedPlaceIds.push(pl.id);
+    savePlacesLocal();renderPlaces();await publishPlaces();
+    $('status').textContent='Local "'+pl.name+'" excluído.';
+  });
+}
+async function publishPlaces(){
+  if(!client||!client.connected||!key||!topicBase)return false;
+  const payload=await encryptPayload({type:'places',who,ts:Date.now(),
+    places,deleted:deletedPlaceIds});
+  client.publish(topicBase+'/locais',payload,{qos:1,retain:true});
+  return true;
+}
+function receivePlaces(msg){
+  if(!Array.isArray(msg.places))return;
+  const before=JSON.stringify([places,deletedPlaceIds]);
+  const deleted=new Set([...deletedPlaceIds,...(msg.deleted||[])]);
+  const byId=new Map();
+  for(const pl of [...places,...msg.places]){
+    if(pl&&pl.id&&typeof pl.lat==='number'&&typeof pl.lng==='number'&&!deleted.has(pl.id))
+      byId.set(pl.id,pl);
+  }
+  places=[...byId.values()];
+  deletedPlaceIds=[...deleted];
+  savePlacesLocal();renderPlaces();
+  // Se este aparelho tinha locais que o outro não tinha, devolve a lista unida.
+  const receivedIds=new Set(msg.places.map(p=>p.id));
+  if(places.some(p=>!receivedIds.has(p.id))&&JSON.stringify([places,deletedPlaceIds])!==before)
+    publishPlaces();
+}
+async function addPlace(lat,lng){
+  const name=$('place-name').value.trim();
+  if(!name){alert('Dê um nome ao local, ex.: Casa ou Trabalho.');return}
+  const radius=parseInt($('place-radius').value,10)||150;
+  const pl={id:'p'+Date.now().toString(36)+Math.random().toString(16).slice(2,8),
+    name,lat,lng,radius,createdBy:who||'',ts:Date.now()};
+  places.push(pl);savePlacesLocal();renderPlaces();
+  $('place-name').value='';
+  const synced=await ensureConnected().then(ok=>ok?publishPlaces():false);
+  $('status').textContent='📌 Local "'+name+'" salvo'+
+    (synced?' e sincronizado para o outro celular ✓':' neste aparelho. Conecte com o código do casal para sincronizar.');
+  map.setView([lat,lng],16);
+}
+$('place-save-current').onclick=()=>{
+  if(me){addPlace(me.lat,me.lng);return}
+  if(!navigator.geolocation){alert('Este celular/navegador não oferece GPS para a página.');return}
+  $('status').textContent='Pegando sua posição atual para salvar o local… aceite a permissão.';
+  navigator.geolocation.getCurrentPosition(
+    pos=>{me={lat:pos.coords.latitude,lng:pos.coords.longitude,acc:pos.coords.accuracy,ts:Date.now()};
+          if(who)markerFor(who,me.lat,me.lng);refreshStats();addPlace(me.lat,me.lng)},
+    err=>{$('status').textContent='Não consegui pegar a posição: '+err.message},
+    {enableHighAccuracy:true,timeout:20000});
+};
+$('place-save-coords').onclick=()=>{
+  const lat=parseFloat($('place-lat').value.replace(',','.'));
+  const lng=parseFloat($('place-lng').value.replace(',','.'));
+  if(!isFinite(lat)||!isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180){
+    alert('Confira as coordenadas: latitude entre -90 e 90, longitude entre -180 e 180.');return;
+  }
+  addPlace(lat,lng);
+};
+renderPlaces();
+
 // ---- GPS ----
 async function batteryLevel(){
   try{const b=await navigator.getBattery();return Math.round(b.level*100)}catch(e){return null}
 }
 async function sendPosition(pos,force){
   me={lat:pos.coords.latitude,lng:pos.coords.longitude,acc:pos.coords.accuracy,ts:Date.now()};
-  markerFor(who,me.lat,me.lng);fit();refreshStats();
+  markerFor(who,me.lat,me.lng);fit();refreshStats();renderPlaces();
   const now=Date.now();
   const moved=lastSentPos?haversine(me,lastSentPos):9999;
   if(!force&&now-lastSent<5000&&moved<10)return;
