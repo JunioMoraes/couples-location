@@ -10,43 +10,70 @@
 <link rel="apple-touch-icon" href="icons/icon.svg">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
-  *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#0b1220;color:#f9fafb}
-  header{padding:16px;background:#111827;position:sticky;top:0;z-index:1000}
-  h1{margin:0;font-size:22px} .sub{color:#d1d5db;font-size:14px;margin-top:4px}
+  :root{--bg:#0b1220;--card:#111827;--text:#f9fafb;--muted:#d1d5db;--border:#374151;--input:#030712;--stat:#030712}
+  body.light{--bg:#f3f4f6;--card:#ffffff;--text:#111827;--muted:#4b5563;--border:#d1d5db;--input:#ffffff;--stat:#f9fafb}
+  *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text)}
+  header{padding:16px;background:var(--card);position:sticky;top:0;z-index:1000;display:flex;justify-content:space-between;align-items:center;gap:10px}
+  h1{margin:0;font-size:22px} .sub{color:var(--muted);font-size:14px;margin-top:4px}
   main{max-width:900px;margin:0 auto;padding:14px;display:grid;gap:14px}
-  .card{background:#111827;border:1px solid #374151;border-radius:16px;padding:16px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:16px}
   label{display:block;font-weight:600;margin:12px 0 6px}
-  input[type=password],input[type=text]{width:100%;padding:13px;border-radius:10px;border:1px solid #4b5563;background:#030712;color:#fff;font-size:16px}
+  input[type=password],input[type=text]{width:100%;padding:13px;border-radius:10px;border:1px solid #4b5563;background:var(--input);color:var(--text);font-size:16px}
   .who{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .who button,.btn{border:0;border-radius:12px;padding:14px;font-size:16px;font-weight:700;cursor:pointer}
   .who button{background:#1f2937;color:#fff;border:2px solid transparent}
-  .who button.sel{border-color:#22c55e;background:#14532d}
+  body.light .who button{background:#e5e7eb;color:#111827}
+  .who button.sel{border-color:#22c55e;background:#14532d;color:#fff}
   .primary{background:#22c55e;color:#052e16;width:100%;margin-top:14px}
   .stop{background:#374151;color:#fff;width:100%;margin-top:10px}
   .row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
   .ok{background:#0ea5e9;color:#fff}.sos{background:#dc2626;color:#fff}
-  #map{height:52vh;min-height:340px;border-radius:16px;overflow:hidden;background:#1f2937}
+  .mapwrap{position:relative}
+  #map{height:52vh;min-height:340px;border-radius:16px;overflow:hidden;background:#1f2937;z-index:0}
+  .mapbtns{position:absolute;right:10px;bottom:26px;z-index:600;display:grid;gap:8px}
+  .mapbtns button{border:0;border-radius:999px;padding:10px 14px;font-size:14px;font-weight:700;cursor:pointer;background:#111827;color:#fff;box-shadow:0 2px 8px #0008;border:2px solid transparent}
+  .mapbtns button.on{border-color:#22c55e;background:#14532d}
   .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
-  .stat{background:#030712;border:1px solid #374151;border-radius:12px;padding:12px}
-  .stat b{display:block;font-size:18px;margin-top:4px}.stat span{color:#9ca3af;font-size:13px}
-  #alert{display:none;background:#7f1d1d;border:2px solid #f87171;border-radius:16px;padding:16px;font-weight:700}
-  .hint{color:#d1d5db;font-size:14px;line-height:1.45}
+  .stat{background:var(--stat);border:1px solid var(--border);border-radius:12px;padding:12px}
+  .stat b{display:block;font-size:18px;margin-top:4px}.stat span{color:var(--muted);font-size:13px}
+  #alert{display:none;background:#7f1d1d;border:2px solid #f87171;border-radius:16px;padding:16px;font-weight:700;color:#fff}
+  .hint{color:var(--muted);font-size:14px;line-height:1.45}
   .pin{width:30px;height:30px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:3px solid #fff;box-shadow:0 2px 8px #0009}
   .pin.junio{background:#22c55e}.pin.esposa{background:#f59e0b}
-  select{width:100%;padding:13px;border-radius:10px;border:1px solid #4b5563;background:#030712;color:#fff;font-size:16px}
-  .place{border:1px solid #374151;border-radius:12px;padding:12px;margin-top:10px;background:#030712}
-  .place h3{margin:0 0 6px;font-size:17px}.place .meta{color:#d1d5db;font-size:14px;line-height:1.5}
+  .avatar-marker{width:46px;height:46px;border-radius:50%;overflow:hidden;border:3px solid #fff;box-shadow:0 2px 10px #000a;background:#1f2937}
+  .avatar-marker.junio{border-color:#22c55e}.avatar-marker.esposa{border-color:#f59e0b}
+  .avatar-marker img{width:100%;height:100%;object-fit:cover;display:block}
+  .leaflet-div-icon{background:transparent;border:0}
+  select{width:100%;padding:13px;border-radius:10px;border:1px solid #4b5563;background:var(--input);color:var(--text);font-size:16px}
+  .place{border:1px solid var(--border);border-radius:12px;padding:12px;margin-top:10px;background:var(--stat)}
+  .place h3{margin:0 0 6px;font-size:17px}.place .meta{color:var(--muted);font-size:14px;line-height:1.5}
   .badge{display:inline-block;background:#14532d;color:#bbf7d0;border-radius:999px;padding:3px 10px;font-size:13px;font-weight:700;margin:2px 4px 2px 0}
   .place .row{margin-top:8px}.small{padding:10px;font-size:14px}
   .view{background:#0ea5e9;color:#fff}.del{background:#7f1d1d;color:#fff}
   .coords{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   a{color:#7dd3fc}
+  .pill{display:inline-block;border-radius:999px;padding:6px 12px;font-size:14px;font-weight:800;margin-top:10px;background:#374151;color:#fff}
+  .pill.live{background:#14532d;color:#bbf7d0}.pill.warn{background:#713f12;color:#fde68a}.pill.off{background:#374151;color:#e5e7eb}
+  .gear{background:#1f2937;color:#fff;border:0;border-radius:12px;padding:12px 14px;font-size:15px;font-weight:700;cursor:pointer;white-space:nowrap}
+  body.light .gear{background:#e5e7eb;color:#111827}
+  .toggle{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--border)}
+  .toggle span{font-weight:600}.toggle small{display:block;color:var(--muted);font-weight:400;margin-top:2px;line-height:1.35}
+  .toggle input{width:26px;height:26px;flex:none;accent-color:#22c55e}
+  .group{margin-top:18px}.group h3{margin:0 0 4px;font-size:16px}
+  .photo-row{display:flex;align-items:center;gap:14px;margin-top:10px}
+  .photo-preview{width:64px;height:64px;border-radius:50%;object-fit:cover;border:3px solid #22c55e;background:#1f2937;display:none}
+  .danger{background:#7f1d1d;color:#fff;width:100%;margin-top:14px}
+  .neutral{background:#374151;color:#fff}
+  [hidden]{display:none!important}
 </style>
 </head>
 <body>
 <header>
-  <h1>📍 Couple's Location</h1>
-  <div class="sub">App exclusivo de vocês dois, com posição criptografada.</div>
+  <div>
+    <h1>📍 Couple's Location</h1>
+    <div class="sub">App exclusivo de vocês dois, com posição criptografada.</div>
+  </div>
+  <button class="gear" id="open-settings" type="button">⚙️ Configurações</button>
 </header>
 <main>
   <div id="alert" role="alert"></div>
@@ -60,6 +87,7 @@
     <label for="code">Código secreto do casal</label>
     <input id="code" type="password" autocomplete="off" placeholder="Ex.: uma frase só de vocês dois">
     <p class="hint">Usem <strong>exatamente o mesmo código</strong> nos dois celulares. Escolham uma frase longa e difícil de adivinhar (mínimo 10 caracteres). Quem não sabe o código não consegue ler as posições.</p>
+    <span class="pill off" id="share-state">⚪ Não compartilhando</span>
     <button class="btn primary" id="start">▶ Compartilhar minha localização</button>
     <button class="btn stop" id="stop" disabled>Parar de compartilhar</button>
     <div class="row">
@@ -69,7 +97,16 @@
     <p class="hint" id="status">Preencha quem é você e o código do casal.</p>
   </section>
 
-  <div id="map" aria-label="Mapa com a localização dos dois"></div>
+  <div class="mapwrap">
+    <div id="map" aria-label="Mapa com a localização dos dois"></div>
+    <div class="mapbtns">
+      <button type="button" id="btn-me">🎯 Eu</button>
+      <button type="button" id="btn-partner">❤️ <span id="btn-partner-name">Parceiro</span></button>
+      <button type="button" id="btn-both">👫 Os dois</button>
+      <button type="button" id="btn-follow">🧭 Seguir: desligado</button>
+    </div>
+  </div>
+  <p class="hint" style="margin:-6px 2px 0">O zoom e o arrastar do mapa são seus: o app não desfaz mais o zoom a cada atualização. Use <strong>Seguir</strong> só se quiser que o mapa acompanhe automaticamente.</p>
 
   <section class="grid">
     <div class="stat"><span>Conexão</span><b id="conn">—</b></div>
@@ -78,6 +115,105 @@
     <div class="stat"><span id="partner-name-age">Outro celular: última atualização</span><b id="partner-age">—</b></div>
     <div class="stat"><span id="partner-name-acc">Outro celular: precisão</span><b id="partner-acc">—</b></div>
     <div class="stat"><span id="partner-name-batt">Outro celular: bateria</span><b id="partner-batt">—</b></div>
+  </section>
+
+  <section class="card" id="settings-card" hidden>
+    <h2 style="margin:0">⚙️ Configurações</h2>
+    <p class="hint">Tudo aqui fica salvo neste aparelho. Foto e Meus Locais também são sincronizados, criptografados, para o outro celular.</p>
+
+    <div class="group">
+      <h3>👤 Minha foto no mapa</h3>
+      <p class="hint">Sua foto aparece no lugar do pino, num círculo com borda colorida. Ela é reduzida no próprio celular antes de enviar, criptografada com o código do casal.</p>
+      <div class="photo-row">
+        <img class="photo-preview" id="photo-preview" alt="Minha foto">
+        <div style="flex:1;display:grid;gap:8px">
+          <label class="btn ok small" for="photo-input" style="text-align:center;margin:0">📷 Escolher minha foto</label>
+          <input id="photo-input" type="file" accept="image/*" hidden>
+          <button class="btn neutral small" id="photo-remove" type="button">Remover foto</button>
+        </div>
+      </div>
+      <p class="hint" id="photo-status"></p>
+    </div>
+
+    <div class="group">
+      <h3>🔐 Código do casal</h3>
+      <p class="hint">Código atual: <strong id="code-masked">—</strong></p>
+      <label for="new-code">Trocar o código</label>
+      <input id="new-code" type="password" autocomplete="off" placeholder="Novo código (mínimo 10 caracteres)">
+      <button class="btn neutral" id="change-code" type="button" style="width:100%;margin-top:10px">Trocar código neste celular</button>
+      <p class="hint">Ao trocar, vocês dois precisam passar a usar o mesmo código novo, senão param de se ver.</p>
+    </div>
+
+    <div class="group">
+      <h3>📍 Compartilhamento</h3>
+      <div class="toggle"><span>Retomar automaticamente<small>Se estava compartilhando, volta a compartilhar ao reabrir o app.</small></span><input type="checkbox" id="set-autoresume"></div>
+      <div class="toggle"><span>Manter a tela acesa<small>Enquanto compartilha, tenta não deixar a tela apagar.</small></span><input type="checkbox" id="set-wakelock"></div>
+      <label for="set-accuracy">Precisão do GPS</label>
+      <select id="set-accuracy">
+        <option value="high">Alta precisão (recomendado)</option>
+        <option value="low">Econômica (gasta menos bateria)</option>
+      </select>
+      <label for="set-interval">Enviar posição a cada</label>
+      <select id="set-interval">
+        <option value="3">3 segundos</option>
+        <option value="5">5 segundos</option>
+        <option value="10">10 segundos</option>
+        <option value="30">30 segundos</option>
+      </select>
+    </div>
+
+    <div class="group">
+      <h3>🗺️ Mapa</h3>
+      <label for="set-follow">Seguir automaticamente</label>
+      <select id="set-follow">
+        <option value="none">Desligado — eu controlo o zoom</option>
+        <option value="me">Seguir a mim</option>
+        <option value="partner">Seguir meu parceiro/minha parceira</option>
+        <option value="both">Enquadrar os dois</option>
+      </select>
+      <label for="set-zoom">Zoom ao centralizar</label>
+      <select id="set-zoom">
+        <option value="14">14 — bairro</option>
+        <option value="15">15</option>
+        <option value="16">16 — rua (recomendado)</option>
+        <option value="17">17 — bem perto</option>
+        <option value="18">18 — máximo detalhe</option>
+      </select>
+    </div>
+
+    <div class="group">
+      <h3>🔔 Avisos</h3>
+      <div class="toggle"><span>Vibrar no SOS e no check-in</span><input type="checkbox" id="set-vibrate"></div>
+      <div class="toggle"><span>Notificação no SOS e no check-in<small>O navegador pode pedir permissão. Com o app fechado, pode não chegar.</small></span><input type="checkbox" id="set-notify"></div>
+    </div>
+
+    <div class="group">
+      <h3>📌 Meus Locais e aparência</h3>
+      <label for="set-radius">Raio padrão de um local salvo</label>
+      <select id="set-radius">
+        <option value="100">100 m</option>
+        <option value="150">150 m (recomendado)</option>
+        <option value="300">300 m</option>
+        <option value="500">500 m</option>
+      </select>
+      <label for="set-theme">Tema</label>
+      <select id="set-theme">
+        <option value="dark">Escuro</option>
+        <option value="light">Claro</option>
+      </select>
+    </div>
+
+    <div class="group">
+      <h3>🧹 Meus dados</h3>
+      <button class="btn danger" id="wipe" type="button">Apagar meus dados deste aparelho</button>
+      <p class="hint">Apaga código, foto, locais salvos e configurações deste celular e para de compartilhar. Não apaga o que já está no outro celular.</p>
+    </div>
+
+    <div class="group hint">
+      <strong>Sobre:</strong> Couple's Location, versão 2.0 — aplicativo exclusivo de Junio e Eliane.
+      <br><br>
+      <strong>Limite importante:</strong> no navegador, o GPS só atualiza com o aplicativo aberto e a tela acesa. Se fechar o app ou bloquear a tela, o compartilhamento pausa e a última posição continua visível para o outro, com o tempo decorrido. Ao reabrir, ele retoma sozinho se a retomada automática estiver ligada.
+    </div>
   </section>
 
   <section class="card" id="places-card">
@@ -106,7 +242,7 @@
   <section class="card hint">
     <strong>Como funciona:</strong> a posição sai do celular já criptografada (AES-GCM, chave derivada do código do casal) e viaja por um servidor público de mensagens (MQTT) que só transporta dados embaralhados — ele não lê onde vocês estão.
     <br><br>
-    <strong>Limite importante:</strong> no navegador, o GPS só atualiza com o aplicativo aberto e a tela acesa. Se fechar o app ou bloquear a tela, a última posição continua aparecendo para o outro, mas para de atualizar até abrir de novo.
+    <strong>Limite importante:</strong> no navegador, o GPS só atualiza com o aplicativo aberto e a tela acesa. Se fechar o app ou bloquear a tela, a última posição continua aparecendo para o outro, mas para de atualizar até abrir de novo — e ao reabrir, o compartilhamento retoma sozinho se estava ligado.
   </section>
 </main>
 
@@ -121,37 +257,117 @@ const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mq
 let who=localStorage.getItem('lc-who')||'';
 let client=null, key=null, topicBase=null, watchId=null, wakeLock=null;
 let me=null, partner=null, lastSent=0, lastSentPos=null, sosArmed=false, brokerIdx=0;
+let sharing=false, lastGpsAt=0, connected=false, firstFixDone=false;
+const photos={
+  junio:localStorage.getItem('lc-photo-junio')||'',
+  esposa:localStorage.getItem('lc-photo-esposa')||''
+};
+
+// ---- Configurações (persistidas no aparelho) ----
+const DEFAULT_SETTINGS={autoResume:true,wakeLock:true,accuracy:'high',interval:5,
+  follow:'none',zoom:16,vibrate:true,notify:false,radius:150,theme:'dark'};
+let settings={...DEFAULT_SETTINGS};
+try{settings={...DEFAULT_SETTINGS,...JSON.parse(localStorage.getItem('lc-settings')||'{}')}}catch(e){}
+function saveSettings(){localStorage.setItem('lc-settings',JSON.stringify(settings))}
+function applyTheme(){document.body.classList.toggle('light',settings.theme==='light')}
 
 $('code').value=localStorage.getItem('lc-code')||'';
 const displayName=id=>id==='junio'?'Junio':'Eliane';
+const partnerId=()=>who==='junio'?'esposa':'junio';
 function paintWho(){
   $('who-junio').classList.toggle('sel',who==='junio');
   $('who-esposa').classList.toggle('sel',who==='esposa');
-  const other=who==='junio'?'Eliane':(who==='esposa'?'Junio':'Outro celular');
+  const other=who?displayName(partnerId()):'Outro celular';
   $('partner-name-age').textContent=other+': última atualização';
   $('partner-name-acc').textContent=other+': precisão';
   $('partner-name-batt').textContent=other+': bateria';
+  $('btn-partner-name').textContent=who?displayName(partnerId()):'Parceiro';
+  paintPhotoPreview();
 }
-$('who-junio').onclick=()=>{who='junio';localStorage.setItem('lc-who',who);paintWho();renderPlaces()};
-$('who-esposa').onclick=()=>{who='esposa';localStorage.setItem('lc-who',who);paintWho();renderPlaces()};
-paintWho();
+function setWho(id){
+  who=id;localStorage.setItem('lc-who',who);paintWho();renderPlaces();
+}
+$('who-junio').onclick=()=>setWho('junio');
+$('who-esposa').onclick=()=>setWho('esposa');
 
-const map=L.map('map').setView([-23.55,-46.63],12);
+// ---- Mapa: zoom/pan do usuário são respeitados ----
+// Antes, cada atualização chamava fitBounds e desfazia o zoom manual.
+// Agora o mapa só se move sozinho no modo "seguir" escolhido, ou nos botões.
+const savedView=(()=>{try{return JSON.parse(localStorage.getItem('lc-mapview')||'null')}catch(e){return null}})();
+const map=L.map('map').setView(
+  savedView?[savedView.lat,savedView.lng]:[-23.55,-46.63],
+  savedView?savedView.zoom:12);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
-const markers={};
-function markerFor(person,lat,lng){
-  if(!markers[person]){
-    const icon=L.divIcon({className:'',html:`<div class="pin ${person}"></div>`,iconSize:[30,30],iconAnchor:[15,28]});
-    markers[person]=L.marker([lat,lng],{icon}).addTo(map)
-      .bindPopup(displayName(person));
-  }else markers[person].setLatLng([lat,lng]);
+let programmaticMove=false;
+function moveMap(fn){
+  programmaticMove=true;
+  fn();
+  setTimeout(()=>{programmaticMove=false},350);
 }
-function fit(){
+function setFollow(mode,announce){
+  settings.follow=mode;saveSettings();
+  $('set-follow').value=mode;
+  const labels={none:'🧭 Seguir: desligado',me:'🧭 Seguindo: eu',
+    partner:'🧭 Seguindo: '+(who?displayName(partnerId()):'parceiro'),both:'🧭 Seguindo: os dois'};
+  $('btn-follow').textContent=labels[mode]||labels.none;
+  $('btn-follow').classList.toggle('on',mode!=='none');
+  if(announce)$('status').textContent=mode==='none'
+    ?'Seguir desligado: o zoom e o mapa ficam do seu jeito.'
+    :'Seguir ligado: o mapa acompanha automaticamente. Arraste ou dê zoom para desligar.';
+  if(mode!=='none')applyFollow();
+}
+map.on('dragstart zoomstart',()=>{
+  if(!programmaticMove&&settings.follow!=='none')setFollow('none',true);
+});
+let viewSaveTimer=null;
+map.on('moveend',()=>{
+  clearTimeout(viewSaveTimer);
+  viewSaveTimer=setTimeout(()=>{
+    const c=map.getCenter();
+    localStorage.setItem('lc-mapview',JSON.stringify({lat:c.lat,lng:c.lng,zoom:map.getZoom()}));
+  },300);
+});
+function centerOn(pos,zoom){
+  if(!pos)return;
+  moveMap(()=>map.setView([pos.lat,pos.lng],zoom||settings.zoom));
+}
+function fitBoth(){
   const pts=[];
   if(me)pts.push([me.lat,me.lng]);
   if(partner)pts.push([partner.lat,partner.lng]);
-  if(pts.length===2)map.fitBounds(pts,{padding:[50,50]});
-  else if(pts.length===1)map.setView(pts[0],16);
+  if(pts.length===2)moveMap(()=>map.fitBounds(pts,{padding:[60,60],maxZoom:17}));
+  else if(pts.length===1)centerOn(me||partner);
+}
+function applyFollow(){
+  if(settings.follow==='me')centerOn(me);
+  else if(settings.follow==='partner')centerOn(partner);
+  else if(settings.follow==='both')fitBoth();
+}
+$('btn-me').onclick=()=>{if(me)centerOn(me);else $('status').textContent='Ainda não tenho sua posição. Toque em compartilhar.'};
+$('btn-partner').onclick=()=>{if(partner)centerOn(partner);
+  else $('status').textContent='Ainda não recebi a posição de '+(who?displayName(partnerId()):'parceiro')+'.'};
+$('btn-both').onclick=()=>fitBoth();
+$('btn-follow').onclick=()=>{
+  const order=['none','me','partner','both'];
+  setFollow(order[(order.indexOf(settings.follow)+1)%order.length],true);
+};
+
+const markers={};
+function validPhoto(p){return typeof p==='string'&&p.startsWith('data:image/')&&p.length<200000}
+function iconFor(person){
+  if(validPhoto(photos[person]))
+    return L.divIcon({className:'',iconSize:[46,46],iconAnchor:[23,23],
+      html:`<div class="avatar-marker ${person}"><img src="${photos[person]}" alt=""></div>`});
+  return L.divIcon({className:'',html:`<div class="pin ${person}"></div>`,iconSize:[30,30],iconAnchor:[15,28]});
+}
+function markerFor(person,lat,lng){
+  if(!markers[person]){
+    markers[person]=L.marker([lat,lng],{icon:iconFor(person)}).addTo(map)
+      .bindPopup(displayName(person));
+  }else markers[person].setLatLng([lat,lng]);
+}
+function refreshMarkerIcon(person){
+  if(markers[person])markers[person].setIcon(iconFor(person));
 }
 function haversine(a,b){
   const R=6371000,dLat=(b.lat-a.lat)*Math.PI/180,dLng=(b.lng-a.lng)*Math.PI/180;
@@ -159,6 +375,15 @@ function haversine(a,b){
   return 2*R*Math.asin(Math.sqrt(s));
 }
 function fmtDist(m){return m<1000?Math.round(m)+' m':(m/1000).toFixed(1).replace('.',',')+' km'}
+function paintShareState(){
+  const el=$('share-state');
+  if(!sharing){el.className='pill off';el.textContent='⚪ Não compartilhando';return}
+  if(!connected){el.className='pill warn';el.textContent='🟠 Compartilhando: sem conexão, tentando reconectar…';return}
+  if(!lastGpsAt||Date.now()-lastGpsAt>30000){
+    el.className='pill warn';el.textContent='🟠 Compartilhando: aguardando sinal de GPS…';return;
+  }
+  el.className='pill live';el.textContent='🟢 Compartilhando ao vivo';
+}
 function refreshStats(){
   $('dist').textContent=(me&&partner)?fmtDist(haversine(me,partner)):'—';
   $('myacc').textContent=me?('± '+Math.round(me.acc)+' m'):'—';
@@ -168,12 +393,13 @@ function refreshStats(){
     $('partner-acc').textContent='± '+Math.round(partner.acc||0)+' m';
     $('partner-batt').textContent=(partner.battery==null?'—':partner.battery+'%');
   }
+  paintShareState();
 }
 setInterval(()=>{refreshStats();renderPlaces()},5000);
 
 // ---- Criptografia (WebCrypto) ----
 const enc=new TextEncoder(), dec=new TextDecoder();
-const b64=buf=>btoa(String.fromCharCode(...new Uint8Array(buf)));
+const b64=buf=>{const u=new Uint8Array(buf);let out='';for(let i=0;i<u.length;i+=8192)out+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(out)};
 const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 async function sha256hex(text){
   const h=await crypto.subtle.digest('SHA-256',enc.encode(text));
@@ -197,54 +423,78 @@ async function decryptPayload(text){
   return JSON.parse(dec.decode(plain));
 }
 
-// ---- MQTT ----
+// ---- MQTT com reconexão automática ----
+let connectPromise=null;
 async function ensureConnected(){
   const code=$('code').value.trim();
   if(!who){alert('Escolha quem é você neste celular: Junio ou Eliane.');return false}
   if(code.length<10){alert('O código do casal precisa ter pelo menos 10 caracteres. Usem uma frase só de vocês.');return false}
   localStorage.setItem('lc-code',code);
-  if(client&&client.connected)return true;
+  paintCodeMasked();
+  if(client&&connected)return true;
+  if(connectPromise)return connectPromise;
   key=await deriveKey(code);
   topicBase='casal-loc-v1/'+await sha256hex('topic:'+code);
-  return new Promise(resolve=>{
+  connectPromise=new Promise(resolve=>{
+    let settled=false, errors=0;
     const tryBroker=()=>{
       $('conn').textContent='Conectando…';
-      $('status').textContent='Conectando ao canal seguro do casal…';
       client=mqtt.connect(BROKERS[brokerIdx%BROKERS.length],{
         clientId:'casal-'+Math.random().toString(16).slice(2,12),
-        clean:true,connectTimeout:8000,reconnectPeriod:3000});
-      let settled=false;
+        clean:true,connectTimeout:8000,reconnectPeriod:2000});
       client.on('connect',()=>{
+        connected=true;errors=0;
         $('conn').textContent='Conectado ✓';
         client.subscribe(topicBase+'/junio',{qos:1});
         client.subscribe(topicBase+'/esposa',{qos:1});
         client.subscribe(topicBase+'/locais',{qos:1});
-        if(!settled){settled=true;resolve(true);publishPlaces()}
+        client.subscribe(topicBase+'/foto-junio',{qos:1});
+        client.subscribe(topicBase+'/foto-esposa',{qos:1});
+        // Ao (re)conectar: republica locais, foto e última posição.
+        publishPlaces();
+        if(validPhoto(photos[who]))publishPhoto(photos[who]);
+        if(sharing&&me)publish({type:'pos',lat:me.lat,lng:me.lng,acc:me.acc,battery:null});
+        paintShareState();
+        if(!settled){settled=true;resolve(true)}
       });
       client.on('message',async(topic,payload)=>{
         try{
           const msg=await decryptPayload(payload.toString());
           if(msg.type==='places'){receivePlaces(msg);return}
-          if(msg.who===who)return; // ignora a própria posição
+          if(msg.type==='photo'){receivePhoto(msg);return}
+          if(msg.who===who)return;
           handlePartner(msg);
         }catch(e){/* mensagem de outro código ou inválida: ignora */}
       });
       client.on('error',()=>{
-        if(!settled&&brokerIdx<BROKERS.length-1){
+        errors++;
+        if(!settled&&errors>=2&&brokerIdx<BROKERS.length-1){
           brokerIdx++;try{client.end(true)}catch(e){}
-          tryBroker();
-        }else if(!settled){settled=true;$('conn').textContent='Falhou';resolve(false)}
+          errors=0;tryBroker();
+        }else if(!settled&&errors>=4){
+          settled=true;$('conn').textContent='Falhou';resolve(false);
+        }
       });
-      client.on('offline',()=>{$('conn').textContent='Reconectando…'});
+      client.on('offline',()=>{connected=false;$('conn').textContent='Reconectando…';paintShareState()});
+      client.on('close',()=>{connected=false;paintShareState()});
     };
     tryBroker();
   });
+  const ok=await connectPromise;
+  if(!ok)connectPromise=null;
+  return ok;
 }
-async function publish(obj){
+async function publish(obj,topicSuffix){
   if(!(await ensureConnected()))return false;
   const payload=await encryptPayload({...obj,who,ts:Date.now()});
-  client.publish(topicBase+'/'+who,payload,{qos:1,retain:true});
+  client.publish(topicBase+'/'+(topicSuffix||who),payload,{qos:1,retain:true});
   return true;
+}
+function notifyUser(title,body){
+  if(settings.vibrate&&navigator.vibrate)navigator.vibrate([300,150,300,150,600]);
+  if(settings.notify&&'Notification' in window&&Notification.permission==='granted'){
+    try{new Notification(title,{body})}catch(e){}
+  }
 }
 function handlePartner(msg){
   const name=displayName(msg.who);
@@ -255,21 +505,94 @@ function handlePartner(msg){
   if(typeof msg.lat==='number'){
     partner=msg;
     markerFor(msg.who,msg.lat,msg.lng);
-    fit();refreshStats();renderPlaces();
+    if(settings.follow==='partner'||settings.follow==='both')applyFollow();
+    else if(!firstFixDone&&!me&&!savedView){firstFixDone=true;centerOn(partner)}
+    refreshStats();renderPlaces();
   }
   if(msg.type==='sos'){
     const a=$('alert');
     a.style.display='block';
     a.innerHTML='🆘 SOS de '+name+'! '+(typeof msg.lat==='number'
       ?'<a href="https://www.google.com/maps/dir/?api=1&destination='+msg.lat+','+msg.lng+'" target="_blank" rel="noopener">Ir até lá agora</a>':'');
-    if(navigator.vibrate)navigator.vibrate([300,150,300,150,600]);
+    notifyUser('🆘 SOS de '+name,'Toque para abrir o Couple\'s Location.');
   }else if(msg.type==='checkin'){
     $('status').textContent='💙 '+name+' fez check-in: “Estou bem” às '+new Date(msg.ts).toLocaleTimeString('pt-BR');
-  }else{
+    notifyUser('💙 '+name+' está bem','Check-in recebido no Couple\'s Location.');
+  }else if(msg.type==='pos'){
     $('status').textContent='Recebendo a localização de '+name+' ✓';
   }
 }
 
+// ---- Foto de cada um (marcador circular) ----
+function paintPhotoPreview(){
+  const img=$('photo-preview');
+  if(who&&validPhoto(photos[who])){img.src=photos[who];img.style.display='block'}
+  else{img.removeAttribute('src');img.style.display='none'}
+}
+async function publishPhoto(dataUrl){
+  if(!who)return false;
+  return publish({type:'photo',photo:dataUrl||null},'foto-'+who);
+}
+function receivePhoto(msg){
+  if(!msg.who||msg.who===who)return;
+  const p=validPhoto(msg.photo)?msg.photo:'';
+  if(photos[msg.who]===p)return;
+  photos[msg.who]=p;
+  if(p)localStorage.setItem('lc-photo-'+msg.who,p);
+  else localStorage.removeItem('lc-photo-'+msg.who);
+  refreshMarkerIcon(msg.who);
+  $('status').textContent=p
+    ?'📷 Foto de '+displayName(msg.who)+' atualizada no mapa.'
+    :'Foto de '+displayName(msg.who)+' removida.';
+}
+function shrinkImage(file){
+  return new Promise((resolve,reject)=>{
+    const url=URL.createObjectURL(file);
+    const img=new Image();
+    img.onload=()=>{
+      try{
+        const size=128,canvas=document.createElement('canvas');
+        canvas.width=size;canvas.height=size;
+        const side=Math.min(img.naturalWidth,img.naturalHeight);
+        const sx=(img.naturalWidth-side)/2,sy=(img.naturalHeight-side)/2;
+        canvas.getContext('2d').drawImage(img,sx,sy,side,side,0,0,size,size);
+        URL.revokeObjectURL(url);
+        let out=canvas.toDataURL('image/jpeg',0.82);
+        if(out.length>60000)out=canvas.toDataURL('image/jpeg',0.6);
+        resolve(out);
+      }catch(e){reject(e)}
+    };
+    img.onerror=reject;
+    img.src=url;
+  });
+}
+$('photo-input').addEventListener('change',async e=>{
+  const file=e.target.files&&e.target.files[0];
+  e.target.value='';
+  if(!file)return;
+  if(!who){alert('Primeiro escolha quem é você neste celular: Junio ou Eliane.');return}
+  try{
+    $('photo-status').textContent='Preparando sua foto…';
+    const dataUrl=await shrinkImage(file);
+    photos[who]=dataUrl;
+    localStorage.setItem('lc-photo-'+who,dataUrl);
+    paintPhotoPreview();refreshMarkerIcon(who);
+    const sent=await ensureConnected().then(ok=>ok?publishPhoto(dataUrl):false);
+    $('photo-status').textContent=sent
+      ?'📷 Foto salva e enviada, criptografada, para o outro celular ✓'
+      :'📷 Foto salva neste aparelho. Conecte com o código do casal para enviar ao outro celular.';
+  }catch(err){
+    $('photo-status').textContent='Não consegui usar essa imagem. Tente outra foto.';
+  }
+});
+$('photo-remove').onclick=async()=>{
+  if(!who)return;
+  photos[who]='';
+  localStorage.removeItem('lc-photo-'+who);
+  paintPhotoPreview();refreshMarkerIcon(who);
+  await ensureConnected().then(ok=>ok?publishPhoto(null):false);
+  $('photo-status').textContent='Foto removida. O pino padrão voltou.';
+};
 
 // ---- Meus Locais ----
 // Salvos no aparelho (localStorage) e sincronizados criptografados pelo mesmo
@@ -292,7 +615,6 @@ function personPos(id){
 }
 function renderPlaces(){
   const list=$('places-list'); if(!list)return;
-  // marcadores/círculos no mapa
   const seen=new Set();
   for(const pl of places){
     seen.add(pl.id);
@@ -335,7 +657,7 @@ function renderPlaces(){
     ? inside.map(t=>'<span class="badge">📍 '+esc(t)+'</span>').join('') : '';
   list.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{
     const pl=places.find(x=>x.id===b.dataset.view);
-    if(pl){map.setView([pl.lat,pl.lng],16);placeMarkers[pl.id].m.openPopup();
+    if(pl){centerOn(pl,16);placeMarkers[pl.id].m.openPopup();
       document.getElementById('map').scrollIntoView({behavior:'smooth'});}
   });
   list.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{
@@ -348,7 +670,7 @@ function renderPlaces(){
   });
 }
 async function publishPlaces(){
-  if(!client||!client.connected||!key||!topicBase)return false;
+  if(!client||!connected||!key||!topicBase)return false;
   const payload=await encryptPayload({type:'places',who,ts:Date.now(),
     places,deleted:deletedPlaceIds});
   client.publish(topicBase+'/locais',payload,{qos:1,retain:true});
@@ -366,7 +688,6 @@ function receivePlaces(msg){
   places=[...byId.values()];
   deletedPlaceIds=[...deleted];
   savePlacesLocal();renderPlaces();
-  // Se este aparelho tinha locais que o outro não tinha, devolve a lista unida.
   const receivedIds=new Set(msg.places.map(p=>p.id));
   if(places.some(p=>!receivedIds.has(p.id))&&JSON.stringify([places,deletedPlaceIds])!==before)
     publishPlaces();
@@ -374,7 +695,7 @@ function receivePlaces(msg){
 async function addPlace(lat,lng){
   const name=$('place-name').value.trim();
   if(!name){alert('Dê um nome ao local, ex.: Casa ou Trabalho.');return}
-  const radius=parseInt($('place-radius').value,10)||150;
+  const radius=parseInt($('place-radius').value,10)||settings.radius||150;
   const pl={id:'p'+Date.now().toString(36)+Math.random().toString(16).slice(2,8),
     name,lat,lng,radius,createdBy:who||'',ts:Date.now()};
   places.push(pl);savePlacesLocal();renderPlaces();
@@ -382,7 +703,7 @@ async function addPlace(lat,lng){
   const synced=await ensureConnected().then(ok=>ok?publishPlaces():false);
   $('status').textContent='📌 Local "'+name+'" salvo'+
     (synced?' e sincronizado para o outro celular ✓':' neste aparelho. Conecte com o código do casal para sincronizar.');
-  map.setView([lat,lng],16);
+  centerOn(pl,16);
 }
 $('place-save-current').onclick=()=>{
   if(me){addPlace(me.lat,me.lng);return}
@@ -402,42 +723,107 @@ $('place-save-coords').onclick=()=>{
   }
   addPlace(lat,lng);
 };
-renderPlaces();
 
-// ---- GPS ----
+// ---- GPS / compartilhamento contínuo ----
 async function batteryLevel(){
   try{const b=await navigator.getBattery();return Math.round(b.level*100)}catch(e){return null}
 }
+async function acquireWakeLock(){
+  if(!settings.wakeLock||!sharing)return;
+  try{
+    if(wakeLock&&!wakeLock.released)return;
+    wakeLock=await navigator.wakeLock.request('screen');
+    wakeLock.addEventListener('release',()=>{wakeLock=null});
+  }catch(e){}
+}
 async function sendPosition(pos,force){
   me={lat:pos.coords.latitude,lng:pos.coords.longitude,acc:pos.coords.accuracy,ts:Date.now()};
-  markerFor(who,me.lat,me.lng);fit();refreshStats();renderPlaces();
+  lastGpsAt=Date.now();
+  markerFor(who,me.lat,me.lng);
+  if(settings.follow==='me'||settings.follow==='both')applyFollow();
+  else if(!firstFixDone&&!savedView){firstFixDone=true;centerOn(me)}
+  refreshStats();renderPlaces();
   const now=Date.now();
   const moved=lastSentPos?haversine(me,lastSentPos):9999;
-  if(!force&&now-lastSent<5000&&moved<10)return;
+  if(!force&&now-lastSent<(settings.interval*1000)&&moved<10)return;
   lastSent=now;lastSentPos={...me};
   await publish({type:'pos',lat:me.lat,lng:me.lng,acc:me.acc,
     speed:pos.coords.speed,battery:await batteryLevel()});
 }
-$('start').onclick=async()=>{
+function gpsOptions(){
+  return {enableHighAccuracy:settings.accuracy==='high',maximumAge:2000,timeout:30000};
+}
+function startWatch(){
+  if(watchId!=null||!navigator.geolocation)return;
+  watchId=navigator.geolocation.watchPosition(
+    pos=>{
+      $('status').textContent='Compartilhando sua localização ao vivo ✓ (mantenha o app aberto e a tela acesa)';
+      sendPosition(pos,false);
+    },
+    err=>{
+      // Erro temporário (sem sinal) não desliga o compartilhamento:
+      // o watch continua e o app tenta de novo sozinho.
+      $('status').textContent=err.code===1
+        ?'Permissão de localização negada. Libere a localização para este site nas configurações do navegador e toque em compartilhar de novo.'
+        :'Sinal de GPS fraco no momento ('+err.message+'). Continuo tentando automaticamente…';
+      paintShareState();
+      if(err.code===1){sharing=false;localStorage.removeItem('lc-sharing');
+        $('start').disabled=false;$('stop').disabled=true;paintShareState()}
+    },
+    gpsOptions());
+}
+async function startSharing(auto){
   if(!(await ensureConnected()))return;
   if(!navigator.geolocation){alert('Este celular/navegador não oferece GPS para a página.');return}
-  $('status').textContent='Pedindo permissão de localização… aceite para compartilhar.';
-  try{wakeLock=await navigator.wakeLock.request('screen')}catch(e){}
-  watchId=navigator.geolocation.watchPosition(
-    pos=>{$('status').textContent='Compartilhando sua localização ao vivo ✓ (mantenha o app aberto)';
-          $('start').disabled=true;$('stop').disabled=false;sendPosition(pos,false)},
-    err=>{$('status').textContent='Não consegui acessar o GPS: '+err.message+
-          ' Verifique se a localização do celular está ligada e se você aceitou a permissão.'},
-    {enableHighAccuracy:true,maximumAge:2000,timeout:20000});
-};
+  sharing=true;
+  localStorage.setItem('lc-sharing','1');
+  $('start').disabled=true;$('stop').disabled=false;
+  $('status').textContent=auto
+    ?'Retomando o compartilhamento automaticamente…'
+    :'Pedindo permissão de localização… aceite para compartilhar.';
+  paintShareState();
+  await acquireWakeLock();
+  startWatch();
+}
+$('start').onclick=()=>startSharing(false);
 $('stop').onclick=async()=>{
+  sharing=false;
+  localStorage.removeItem('lc-sharing');
   if(watchId!=null)navigator.geolocation.clearWatch(watchId);
   watchId=null;
   if(wakeLock){try{await wakeLock.release()}catch(e){} wakeLock=null}
   await publish({type:'stop'});
   $('start').disabled=false;$('stop').disabled=true;
   $('status').textContent='Você parou de compartilhar. Sua última posição não será mais atualizada.';
+  paintShareState();
 };
+// Heartbeat: republica a última posição e vigia GPS travado.
+setInterval(async()=>{
+  if(!sharing)return;
+  if(watchId==null)startWatch();
+  if(lastGpsAt&&Date.now()-lastGpsAt>45000&&navigator.geolocation){
+    // GPS sem responder há muito tempo: reinicia o watch.
+    if(watchId!=null)navigator.geolocation.clearWatch(watchId);
+    watchId=null;startWatch();
+  }
+  if(me&&connected){
+    lastSent=Date.now();
+    await publish({type:'pos',lat:me.lat,lng:me.lng,acc:me.acc,battery:await batteryLevel()});
+  }
+  paintShareState();
+},15000);
+// Ao voltar para a tela: reacende Wake Lock, retoma GPS e reconecta.
+document.addEventListener('visibilitychange',async()=>{
+  if(document.visibilityState!=='visible')return;
+  if(sharing){
+    await acquireWakeLock();
+    if(watchId==null)startWatch();
+    if(me)publish({type:'pos',lat:me.lat,lng:me.lng,acc:me.acc,battery:null});
+  }
+  if(who&&$('code').value.trim().length>=10)ensureConnected();
+});
+window.addEventListener('online',()=>{if(who)ensureConnected()});
+
 function oneShot(type){
   return new Promise(async resolve=>{
     if(!(await ensureConnected()))return resolve();
@@ -466,8 +852,87 @@ $('sos').onclick=async()=>{
   $('status').textContent='🆘 SOS enviado com sua localização.';
 };
 
-// Conecta ao abrir se já houver código salvo, para ver o parceiro mesmo sem compartilhar.
-if(who&&$('code').value.trim().length>=10)ensureConnected();
+// ---- Tela de Configurações ----
+function paintCodeMasked(){
+  const code=$('code').value.trim();
+  $('code-masked').textContent=code?('••••••••'+code.slice(-2)):'não definido';
+}
+function paintSettings(){
+  $('set-autoresume').checked=!!settings.autoResume;
+  $('set-wakelock').checked=!!settings.wakeLock;
+  $('set-accuracy').value=settings.accuracy;
+  $('set-interval').value=String(settings.interval);
+  $('set-follow').value=settings.follow;
+  $('set-zoom').value=String(settings.zoom);
+  $('set-vibrate').checked=!!settings.vibrate;
+  $('set-notify').checked=!!settings.notify;
+  $('set-radius').value=String(settings.radius);
+  $('place-radius').value=String(settings.radius);
+  $('set-theme').value=settings.theme;
+  paintCodeMasked();paintPhotoPreview();
+}
+$('open-settings').onclick=()=>{
+  const card=$('settings-card');
+  card.hidden=!card.hidden;
+  if(!card.hidden){paintSettings();card.scrollIntoView({behavior:'smooth'})}
+};
+$('set-autoresume').onchange=e=>{settings.autoResume=e.target.checked;saveSettings()};
+$('set-wakelock').onchange=e=>{settings.wakeLock=e.target.checked;saveSettings();
+  if(settings.wakeLock)acquireWakeLock();
+  else if(wakeLock){wakeLock.release().catch(()=>{});wakeLock=null}};
+$('set-accuracy').onchange=e=>{settings.accuracy=e.target.value;saveSettings();
+  if(sharing&&watchId!=null){navigator.geolocation.clearWatch(watchId);watchId=null;startWatch()}};
+$('set-interval').onchange=e=>{settings.interval=parseInt(e.target.value,10)||5;saveSettings()};
+$('set-follow').onchange=e=>setFollow(e.target.value,true);
+$('set-zoom').onchange=e=>{settings.zoom=parseInt(e.target.value,10)||16;saveSettings()};
+$('set-vibrate').onchange=e=>{settings.vibrate=e.target.checked;saveSettings()};
+$('set-notify').onchange=async e=>{
+  settings.notify=e.target.checked;saveSettings();
+  if(settings.notify&&'Notification' in window&&Notification.permission==='default')
+    await Notification.requestPermission();
+};
+$('set-radius').onchange=e=>{settings.radius=parseInt(e.target.value,10)||150;saveSettings();
+  $('place-radius').value=String(settings.radius)};
+$('set-theme').onchange=e=>{settings.theme=e.target.value;saveSettings();applyTheme()};
+$('change-code').onclick=async()=>{
+  const novo=$('new-code').value.trim();
+  if(novo.length<10){alert('O código novo precisa ter pelo menos 10 caracteres.');return}
+  if(!confirm('Trocar o código neste celular? Vocês dois precisam usar o mesmo código novo para continuarem se vendo.'))return;
+  $('code').value=novo;$('new-code').value='';
+  localStorage.setItem('lc-code',novo);
+  if(client){try{client.end(true)}catch(e){}}
+  client=null;connected=false;connectPromise=null;key=null;topicBase=null;brokerIdx=0;
+  partner=null;
+  if(await ensureConnected()){
+    if(validPhoto(photos[who]))publishPhoto(photos[who]);
+    publishPlaces();
+    if(sharing&&me)publish({type:'pos',lat:me.lat,lng:me.lng,acc:me.acc,battery:null});
+    $('status').textContent='🔐 Código trocado neste celular. Peça para o outro celular usar o mesmo código novo.';
+  }
+  paintCodeMasked();
+};
+$('wipe').onclick=async()=>{
+  if(!confirm('Apagar código, foto, locais e configurações deste aparelho e parar de compartilhar?'))return;
+  if(sharing)await $('stop').onclick();
+  ['lc-who','lc-code','lc-sharing','lc-settings','lc-places','lc-places-deleted',
+   'lc-photo-junio','lc-photo-esposa','lc-mapview'].forEach(k=>localStorage.removeItem(k));
+  location.reload();
+};
+
+// ---- Abertura do app ----
+applyTheme();
+paintWho();
+paintSettings();
+setFollow(settings.follow,false);
+renderPlaces();
+paintShareState();
+if(who&&$('code').value.trim().length>=10){
+  ensureConnected().then(ok=>{
+    // Retomada automática: se estava compartilhando quando fechou, volta sozinho.
+    if(ok&&settings.autoResume&&localStorage.getItem('lc-sharing')==='1')
+      startSharing(true);
+  });
+}
 
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>

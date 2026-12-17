@@ -82,3 +82,30 @@ conta de backend.
 - `manifest.webmanifest` — dados para instalar como aplicativo.
 - `sw.js` — service worker (abre rápido; não guarda posições).
 - `icons/icon.svg` — ícone do aplicativo (SVG, usado na instalação).
+
+## Novidades da versão 2.0
+
+- **Zoom do mapa respeitado**: dar zoom ou arrastar o mapa não é mais
+  desfeito a cada atualização de posição. Botões no mapa: **🎯 Eu**,
+  **❤️ Parceiro**, **👫 Os dois** e **🧭 Seguir** (desligado / eu /
+  parceiro / os dois). Arrastar ou dar zoom manualmente desliga o seguir.
+  O último centro/zoom do mapa fica salvo no aparelho.
+- **Compartilhamento que se mantém**: reconexão automática ao canal com
+  republicação da última posição, locais e foto; retomada automática ao
+  reabrir o app se estava compartilhando; tela acesa reacendida ao voltar
+  para o app; republicação periódica (heartbeat) e reinício do GPS se ele
+  travar; selo de estado (🟢 ao vivo / 🟠 sem conexão ou sem sinal /
+  ⚪ não compartilhando). Continua valendo o limite: com a tela bloqueada
+  ou o app fechado, o navegador pausa o GPS — ao reabrir, retoma sozinho.
+- **Foto de cada um no mapa**: em **Configurações → Minha foto no mapa**,
+  cada um escolhe sua foto. Ela é reduzida no próprio celular (128×128),
+  aparece como marcador circular com borda colorida (Junio verde, Eliane
+  âmbar), fica salva no aparelho e é sincronizada criptografada pelo mesmo
+  código do casal (tópicos `foto-junio`/`foto-esposa`). Dá para trocar ou
+  remover; sem foto, volta o pino padrão.
+- **⚙️ Configurações**: foto, código do casal (mascarado, com troca),
+  retomada automática, manter tela acesa, precisão do GPS, intervalo de
+  envio, seguir no mapa, zoom ao centralizar, vibração e notificação de
+  SOS/check-in, raio padrão de Meus Locais, tema claro/escuro, apagar
+  meus dados deste aparelho e sobre/versão com os limites. Tudo persiste
+  no aparelho.
