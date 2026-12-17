@@ -140,3 +140,21 @@ vista de trânsito ao vivo do Waze (ver versão 2.2).
   incorporado ficar em branco em algum navegador, o botão
   **↗ Abrir o trânsito em tela cheia** abre a mesma vista do Waze em
   página inteira.
+
+## Novidades da versão 2.3
+
+- **🗺️ Fundo do Google Maps**: em **Configurações → Mapa → Fundo do mapa**
+  dá para escolher **Google Maps — ruas** (com **trânsito ao vivo** sobre as
+  ruas, ligável/desligável), **satélite com ruas**, **satélite** ou voltar ao
+  **OpenStreetMap**. O fundo do Google vem da **Map Tiles API oficial** e
+  exige uma **chave de API da conta Google do Junio** (projeto no Google
+  Cloud, faturamento ativado, Map Tiles API ligada, chave restrita a
+  `juniomoraes.github.io/*`): o uso dos dois fica muito abaixo da cota
+  gratuita mensal de tiles. A chave é colada em **Configurações → Mapa**,
+  fica salva só nos aparelhos, é **sincronizada criptografada** para o outro
+  celular (tópico `googlekey`) e nunca vai para o repositório. Sem chave —
+  ou se o Google recusar a chave — o fundo volta sozinho para o
+  OpenStreetMap e o app avisa o motivo; fotos, Meus Locais, SOS e o
+  compartilhamento criptografado não mudam. O Waze não oferece o mapa dele
+  como fundo com marcadores próprios, por isso ele continua como a vista de
+  trânsito separada da versão 2.2.

@@ -189,6 +189,22 @@
 
     <div class="group">
       <h3>🗺️ Mapa</h3>
+      <label for="set-basemap">Fundo do mapa</label>
+      <select id="set-basemap">
+        <option value="google">Google Maps — ruas (recomendado)</option>
+        <option value="google-hybrid">Google Maps — satélite com ruas</option>
+        <option value="google-sat">Google Maps — satélite</option>
+        <option value="osm">OpenStreetMap (sem chave)</option>
+      </select>
+      <div class="toggle"><span>Trânsito ao vivo no fundo do Google<small>Mostra o trânsito atual sobre as ruas do Google Maps.</small></span><input type="checkbox" id="set-traffic"></div>
+      <label for="google-key">Chave do Google Maps (API)</label>
+      <input id="google-key" type="password" autocomplete="off" placeholder="Cole aqui a chave gerada na sua conta Google">
+      <div class="row">
+        <button class="btn ok small" id="google-key-save" type="button">Salvar chave e usar fundo Google</button>
+        <button class="btn neutral small" id="google-key-remove" type="button">Remover chave</button>
+      </div>
+      <p class="hint">O Google só libera o mapa com uma chave da sua conta (projeto no Google Cloud, faturamento ativado e a <strong>Map Tiles API</strong> ligada; o uso de vocês dois fica muito abaixo da cota gratuita mensal). Restrinja a chave ao site <strong>juniomoraes.github.io/*</strong>. A chave fica salva neste aparelho e é sincronizada, criptografada com o código do casal, para o outro celular — ela nunca vai para o repositório. Sem chave, o fundo continua no OpenStreetMap.</p>
+      <p class="hint" id="google-key-status"></p>
       <label for="set-follow">Seguir automaticamente</label>
       <select id="set-follow">
         <option value="none">Desligado — eu controlo o zoom</option>
@@ -230,7 +246,7 @@
 
     <div class="group">
       <h3>🛣️ Correção de nomes de rua</h3>
-      <p class="hint">O nome desenhado no fundo do mapa vem do OpenStreetMap e às vezes está errado. Aqui vocês corrigem: sempre que o endereço retornado contiver o nome errado, o app mostra o nome certo — no endereço de vocês, nos pinos, no SOS e no check-in. As correções ficam salvas neste aparelho e são sincronizadas, criptografadas, para o outro celular.</p>
+      <p class="hint">O endereço em texto vem do OpenStreetMap e às vezes traz nome de rua errado (o fundo do Google Maps já mostra os nomes do Google). Aqui vocês corrigem o endereço em texto: sempre que ele contiver o nome errado, o app mostra o nome certo — no endereço de vocês, nos pinos, no SOS e no check-in. As correções ficam salvas neste aparelho e são sincronizadas, criptografadas, para o outro celular.</p>
       <div id="corrections-list"></div>
       <label for="corr-from">Nome errado (como aparece)</label>
       <input id="corr-from" type="text" placeholder="Ex.: Maria Luíza do Val Penteado">
@@ -247,7 +263,7 @@
     </div>
 
     <div class="group hint">
-      <strong>Sobre:</strong> Couple's Location, versão 2.2 — aplicativo exclusivo de Junio e Eliane.
+      <strong>Sobre:</strong> Couple's Location, versão 2.3 — aplicativo exclusivo de Junio e Eliane.
       <br><br>
       <strong>Limite importante:</strong> no navegador, o GPS só atualiza com o aplicativo aberto e a tela acesa. Se fechar o app ou bloquear a tela, o compartilhamento pausa e a última posição continua visível para o outro, com o tempo decorrido. Ao reabrir, ele retoma sozinho se a retomada automática estiver ligada.
     </div>
@@ -375,7 +391,8 @@ async function maybeReverse(person,pos){
 
 // ---- Configurações (persistidas no aparelho) ----
 const DEFAULT_SETTINGS={autoResume:true,wakeLock:true,accuracy:'high',interval:5,
-  follow:'none',zoom:16,vibrate:true,notify:false,radius:150,theme:'dark'};
+  follow:'none',zoom:16,vibrate:true,notify:false,radius:150,theme:'dark',
+  basemap:'google',traffic:true};
 let settings={...DEFAULT_SETTINGS};
 try{settings={...DEFAULT_SETTINGS,...JSON.parse(localStorage.getItem('lc-settings')||'{}')}}catch(e){}
 function saveSettings(){localStorage.setItem('lc-settings',JSON.stringify(settings))}
@@ -408,7 +425,142 @@ const savedView=(()=>{try{return JSON.parse(localStorage.getItem('lc-mapview')||
 const map=L.map('map').setView(
   savedView?[savedView.lat,savedView.lng]:[-23.55,-46.63],
   savedView?savedView.zoom:12);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+// ---- Fundo do mapa: Google Maps (oficial) ou OpenStreetMap ----
+// O fundo do Google vem da Map Tiles API oficial, com a chave da conta do
+// Junio (guardada só nos aparelhos e sincronizada criptografada). Sem chave
+// ou se o Google recusar, o fundo volta sozinho para o OpenStreetMap —
+// fotos, Meus Locais e o resto do app não mudam.
+let googleKey=localStorage.getItem('lc-google-key')||'';
+let googleKeyTs=parseInt(localStorage.getItem('lc-google-key-ts')||'0',10)||0;
+let googleKeyDirty=localStorage.getItem('lc-google-key-dirty')==='1';
+let baseLayer=null, baseKind='', basemapSeq=0, googleAttribution='Google Maps';
+let googleSessionCache={};
+try{googleSessionCache=JSON.parse(localStorage.getItem('lc-google-session')||'{}')}catch(e){}
+function keyFingerprint(k){let h=0;for(let i=0;i<k.length;i++)h=(h*31+k.charCodeAt(i))>>>0;return h.toString(16)}
+function googleConfig(kind){
+  if(kind==='google-sat')return{mapType:'satellite',layerTypes:[]};
+  if(kind==='google-hybrid')return{mapType:'satellite',layerTypes:['layerRoadmap']};
+  return{mapType:'roadmap',layerTypes:settings.traffic?['layerTraffic']:[]};
+}
+async function googleSession(kind){
+  const cfg=googleConfig(kind);
+  const cacheKey=kind+'|'+(settings.traffic?'t':'-')+'|'+keyFingerprint(googleKey);
+  const hit=googleSessionCache[cacheKey];
+  if(hit&&hit.session&&hit.expiry&&Date.now()<hit.expiry-60000)return hit.session;
+  const resp=await fetch('https://tile.googleapis.com/v1/createSession?key='+encodeURIComponent(googleKey),{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({mapType:cfg.mapType,language:'pt-BR',region:'BR',layerTypes:cfg.layerTypes})});
+  if(!resp.ok)throw new Error('google-'+resp.status);
+  const data=await resp.json();
+  if(!data.session)throw new Error('google-session');
+  const expiry=data.expiry?Date.parse(data.expiry):Date.now()+13*24*3600*1000;
+  googleSessionCache[cacheKey]={session:data.session,expiry};
+  try{localStorage.setItem('lc-google-session',JSON.stringify(googleSessionCache))}catch(e){}
+  return data.session;
+}
+function setBaseLayer(layer,kind){
+  if(baseLayer)map.removeLayer(baseLayer);
+  baseLayer=layer;baseKind=kind;
+  if(layer)layer.addTo(map);
+  // Mantém fotos/pinos e Meus Locais sempre acima do fundo.
+  for(const id of Object.keys(markers))markers[id].bringToFront();
+  for(const id of Object.keys(placeMarkers)){
+    placeMarkers[id].c.bringToFront();placeMarkers[id].m.bringToFront();
+  }
+}
+function osmLayer(){
+  return L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    {maxZoom:19,attribution:'© OpenStreetMap'});
+}
+function paintGoogleKeyStatus(extra){
+  const el=$('google-key-status');if(!el)return;
+  if(extra){el.textContent=extra;return}
+  el.textContent=googleKey
+    ?'🔑 Chave do Google salva neste aparelho (termina em ••••'+googleKey.slice(-4)+').'+
+      (settings.basemap.startsWith('google')?' Fundo do Google Maps ativo.':' Fundo atual: OpenStreetMap.')
+    :'Nenhuma chave do Google salva ainda — o fundo continua no OpenStreetMap até colar a chave.';
+}
+async function applyBasemap(announce){
+  const seq=++basemapSeq;
+  const want=settings.basemap||'google';
+  if(want==='osm'||!googleKey){
+    setBaseLayer(osmLayer(),'osm');
+    paintGoogleKeyStatus();
+    if(announce&&want!=='osm'&&!googleKey)
+      $('status').textContent='Fundo do Google Maps aguardando a chave: cole a chave em Configurações → Mapa. Por enquanto, fundo OpenStreetMap.';
+    return;
+  }
+  try{
+    const session=await googleSession(want);
+    if(seq!==basemapSeq)return;
+    const url='https://tile.googleapis.com/v1/2dtiles/{z}/{x}/{y}?session='+
+      encodeURIComponent(session)+'&key='+encodeURIComponent(googleKey);
+    const layer=L.tileLayer(url,{maxZoom:21,maxNativeZoom:21,attribution:googleAttribution});
+    layer.on('tileerror',()=>{
+      // Sessão vencida ou chave recusada no meio do uso: limpa o cache.
+      googleSessionCache={};localStorage.removeItem('lc-google-session');
+    });
+    setBaseLayer(layer,want);
+    paintGoogleKeyStatus();
+    updateGoogleAttribution(session);
+    if(announce)$('status').textContent='🗺️ Fundo do Google Maps ativo'+
+      (want==='google'&&settings.traffic?', com trânsito ao vivo.':'.');
+  }catch(e){
+    if(seq!==basemapSeq)return;
+    setBaseLayer(osmLayer(),'osm');
+    paintGoogleKeyStatus('⚠️ O Google recusou a chave ('+e.message+'). Confira: Map Tiles API ativada, faturamento ligado e chave restrita a juniomoraes.github.io/*. Fundo OpenStreetMap por enquanto.');
+    if(announce)$('status').textContent='Não consegui ligar o fundo do Google Maps; mantive o OpenStreetMap. Veja o aviso em Configurações → Mapa.';
+  }
+}
+let attributionTimer=null;
+function updateGoogleAttribution(session){
+  clearTimeout(attributionTimer);
+  attributionTimer=setTimeout(async()=>{
+    if(!baseKind.startsWith('google'))return;
+    try{
+      const b=map.getBounds();
+      const url='https://tile.googleapis.com/v1/viewport?session='+encodeURIComponent(session)+
+        '&key='+encodeURIComponent(googleKey)+'&zoom='+map.getZoom()+
+        '&north='+b.getNorth()+'&south='+b.getSouth()+'&east='+b.getEast()+'&west='+b.getWest();
+      const resp=await fetch(url);
+      if(!resp.ok)return;
+      const data=await resp.json();
+      if(data.copyright&&data.copyright!==googleAttribution){
+        map.attributionControl.removeAttribution(googleAttribution);
+        googleAttribution='Google Maps · '+data.copyright;
+        map.attributionControl.addAttribution(googleAttribution);
+      }
+    }catch(e){/* atribuição básica "Google Maps" continua visível */}
+  },800);
+}
+map.on('moveend',()=>{
+  if(baseKind.startsWith('google')){
+    const kind=settings.basemap;
+    googleSession(kind).then(s=>updateGoogleAttribution(s)).catch(()=>{});
+  }
+});
+// Chave do Google sincronizada, criptografada, entre os dois celulares.
+async function publishGoogleKey(){
+  if(!client||!connected||!key||!topicBase)return false;
+  const payload=await encryptPayload({type:'googlekey',who,ts:googleKeyTs,googleKey});
+  client.publish(topicBase+'/googlekey',payload,{qos:1,retain:true});
+  googleKeyDirty=false;localStorage.removeItem('lc-google-key-dirty');
+  return true;
+}
+function receiveGoogleKey(msg){
+  if(typeof msg.ts!=='number'||msg.ts<=googleKeyTs)return;
+  googleKey=typeof msg.googleKey==='string'?msg.googleKey:'';
+  googleKeyTs=msg.ts;googleKeyDirty=false;
+  localStorage.setItem('lc-google-key',googleKey);
+  localStorage.setItem('lc-google-key-ts',String(googleKeyTs));
+  localStorage.removeItem('lc-google-key-dirty');
+  googleSessionCache={};localStorage.removeItem('lc-google-session');
+  $('google-key').value='';
+  applyBasemap(false);
+  $('status').textContent=googleKey
+    ?'🗺️ Chave do Google Maps recebida do outro celular — fundo do Google ativo.'
+    :'Chave do Google Maps removida no outro celular.';
+}
 let programmaticMove=false;
 function moveMap(fn){
   programmaticMove=true;
@@ -603,9 +755,11 @@ async function ensureConnected(){
         client.subscribe(topicBase+'/foto-junio',{qos:1});
         client.subscribe(topicBase+'/foto-esposa',{qos:1});
         client.subscribe(topicBase+'/correcoes',{qos:1});
+        client.subscribe(topicBase+'/googlekey',{qos:1});
         // Ao (re)conectar: republica locais, foto e última posição.
         publishPlaces();
         publishCorrections();
+        if(googleKeyDirty)publishGoogleKey();
         if(validPhoto(photos[who]))publishPhoto(photos[who]);
         if(sharing&&me)publish({type:'pos',lat:me.lat,lng:me.lng,acc:me.acc,addr:addresses[who]||'',battery:null});
         paintShareState();
@@ -616,6 +770,7 @@ async function ensureConnected(){
           const msg=await decryptPayload(payload.toString());
           if(msg.type==='places'){receivePlaces(msg);return}
           if(msg.type==='corrections'){receiveCorrections(msg);return}
+          if(msg.type==='googlekey'){receiveGoogleKey(msg);return}
           if(msg.type==='photo'){receivePhoto(msg);return}
           if(msg.who===who)return;
           handlePartner(msg);
@@ -1072,6 +1227,9 @@ function paintSettings(){
   $('set-interval').value=String(settings.interval);
   $('set-follow').value=settings.follow;
   $('set-zoom').value=String(settings.zoom);
+  $('set-basemap').value=settings.basemap||'google';
+  $('set-traffic').checked=!!settings.traffic;
+  paintGoogleKeyStatus();
   $('set-vibrate').checked=!!settings.vibrate;
   $('set-notify').checked=!!settings.notify;
   $('set-radius').value=String(settings.radius);
@@ -1091,6 +1249,41 @@ $('set-wakelock').onchange=e=>{settings.wakeLock=e.target.checked;saveSettings()
 $('set-accuracy').onchange=e=>{settings.accuracy=e.target.value;saveSettings();
   if(sharing&&watchId!=null){navigator.geolocation.clearWatch(watchId);watchId=null;startWatch()}};
 $('set-interval').onchange=e=>{settings.interval=parseInt(e.target.value,10)||5;saveSettings()};
+$('set-basemap').onchange=e=>{settings.basemap=e.target.value;saveSettings();applyBasemap(true)};
+$('set-traffic').onchange=e=>{settings.traffic=e.target.checked;saveSettings();
+  if((settings.basemap||'google')==='google')applyBasemap(true)};
+$('google-key-save').onclick=async()=>{
+  const k=$('google-key').value.trim();
+  if(k.length<20||/\s/.test(k)){alert('Cole a chave completa do Google Maps, sem espaços.');return}
+  googleKey=k;googleKeyTs=Date.now();googleKeyDirty=true;
+  localStorage.setItem('lc-google-key',googleKey);
+  localStorage.setItem('lc-google-key-ts',String(googleKeyTs));
+  localStorage.setItem('lc-google-key-dirty','1');
+  googleSessionCache={};localStorage.removeItem('lc-google-session');
+  $('google-key').value='';
+  if(!settings.basemap.startsWith('google')){settings.basemap='google';saveSettings();
+    $('set-basemap').value='google'}
+  await applyBasemap(true);
+  const sent=(who&&$('code').value.trim().length>=10)
+    ?await ensureConnected().then(ok=>ok?publishGoogleKey():false).catch(()=>false):false;
+  paintGoogleKeyStatus('🔑 Chave salva neste aparelho (termina em ••••'+googleKey.slice(-4)+').'+
+    (sent?' Sincronizada, criptografada, para o outro celular ✓'
+         :' Ela sincroniza para o outro celular quando conectar com o código do casal.'));
+};
+$('google-key-remove').onclick=async()=>{
+  if(!googleKey){paintGoogleKeyStatus();return}
+  if(!confirm('Remover a chave do Google Maps dos dois celulares? O fundo volta para o OpenStreetMap.'))return;
+  googleKey='';googleKeyTs=Date.now();googleKeyDirty=true;
+  localStorage.setItem('lc-google-key','');
+  localStorage.setItem('lc-google-key-ts',String(googleKeyTs));
+  localStorage.setItem('lc-google-key-dirty','1');
+  googleSessionCache={};localStorage.removeItem('lc-google-session');
+  $('google-key').value='';
+  await applyBasemap(false);
+  if(who&&$('code').value.trim().length>=10)
+    await ensureConnected().then(ok=>ok?publishGoogleKey():false).catch(()=>false);
+  paintGoogleKeyStatus();
+};
 $('set-follow').onchange=e=>setFollow(e.target.value,true);
 $('set-zoom').onchange=e=>{settings.zoom=parseInt(e.target.value,10)||16;saveSettings()};
 $('set-vibrate').onchange=e=>{settings.vibrate=e.target.checked;saveSettings()};
@@ -1123,7 +1316,8 @@ $('wipe').onclick=async()=>{
   if(!confirm('Apagar código, foto, locais e configurações deste aparelho e parar de compartilhar?'))return;
   if(sharing)await $('stop').onclick();
   ['lc-who','lc-code','lc-sharing','lc-settings','lc-places','lc-places-deleted',
-   'lc-photo-junio','lc-photo-esposa','lc-mapview','lc-corrections','lc-corrections-ts'].forEach(k=>localStorage.removeItem(k));
+   'lc-photo-junio','lc-photo-esposa','lc-mapview','lc-corrections','lc-corrections-ts',
+   'lc-google-key','lc-google-key-ts','lc-google-key-dirty','lc-google-session'].forEach(k=>localStorage.removeItem(k));
   location.reload();
 };
 
@@ -1136,6 +1330,7 @@ renderPlaces();
 paintAddresses();
 renderCorrections();
 paintShareState();
+applyBasemap(false);
 if(who&&$('code').value.trim().length>=10){
   ensureConnected().then(ok=>{
     // Retomada automática: se estava compartilhando quando fechou, volta sozinho.
