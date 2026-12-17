@@ -265,7 +265,7 @@
     </div>
 
     <div class="group hint">
-      <strong>Sobre:</strong> Couple's Location, versão 2.5 — aplicativo exclusivo de Junio e Eliane.
+      <strong>Sobre:</strong> Couple's Location, versão 2.6 — aplicativo exclusivo de Junio e Eliane.
       <br><br>
       <strong>Limite importante:</strong> no navegador, o GPS só atualiza com o aplicativo aberto e a tela acesa. Se fechar o app ou bloquear a tela, o compartilhamento pausa e a última posição continua visível para o outro, com o tempo decorrido. Ao reabrir, ele retoma sozinho se a retomada automática estiver ligada.
     </div>
@@ -522,9 +522,19 @@ async function vectorLayer(){
       layout:{'symbol-placement':'line','text-field':['get','name'],
         'text-font':['Noto Sans Regular'],
         'text-size':['interpolate',['linear'],['zoom'],14,11,16,13,18,15],
-        'text-letter-spacing':0.02,'symbol-spacing':160,
+        'text-letter-spacing':0.02,'symbol-spacing':500,
         'text-allow-overlap':true,'text-ignore-placement':true,
         'text-keep-upright':false,'symbol-avoid-edges':false},
+      paint:{'text-color':'#333333','text-halo-color':'#ffffff','text-halo-width':1.4}});
+    style.sources['correcao-fatima-ponto']={type:'geojson',data:{type:'Feature',
+      properties:{name:'Rua Nossa Senhora de Fátima'},
+      geometry:{type:'Point',coordinates:[-46.48566,-23.60343]}}};
+    style.layers.push({id:'correcao-fatima-label-ponto',type:'symbol',
+      source:'correcao-fatima-ponto',minzoom:15,
+      layout:{'text-field':['get','name'],'text-font':['Noto Sans Regular'],
+        'text-size':['interpolate',['linear'],['zoom'],15,12,17,14,19,16],
+        'text-letter-spacing':0.02,'text-rotate':-84,
+        'text-allow-overlap':true,'text-ignore-placement':true},
       paint:{'text-color':'#333333','text-halo-color':'#ffffff','text-halo-width':1.4}});
   }
   return L.maplibreGL({style,
