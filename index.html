@@ -9,6 +9,7 @@
 <link rel="icon" href="icons/icon.svg">
 <link rel="apple-touch-icon" href="icons/icon.svg">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css">
 <style>
   :root{--bg:#0b1220;--card:#111827;--text:#f9fafb;--muted:#d1d5db;--border:#374151;--input:#030712;--stat:#030712}
   body.light{--bg:#f3f4f6;--card:#ffffff;--text:#111827;--muted:#4b5563;--border:#d1d5db;--input:#ffffff;--stat:#f9fafb}
@@ -191,7 +192,8 @@
       <h3>🗺️ Mapa</h3>
       <label for="set-basemap">Fundo do mapa</label>
       <select id="set-basemap">
-        <option value="google">Google Maps — ruas (recomendado)</option>
+        <option value="vector">Mapa das ruas corrigido (sem chave, recomendado)</option>
+        <option value="google">Google Maps — ruas</option>
         <option value="google-hybrid">Google Maps — satélite com ruas</option>
         <option value="google-sat">Google Maps — satélite</option>
         <option value="osm">OpenStreetMap (sem chave)</option>
@@ -203,7 +205,7 @@
         <button class="btn ok small" id="google-key-save" type="button">Salvar chave e usar fundo Google</button>
         <button class="btn neutral small" id="google-key-remove" type="button">Remover chave</button>
       </div>
-      <p class="hint">O Google só libera o mapa com uma chave da sua conta (projeto no Google Cloud, faturamento ativado e a <strong>Map Tiles API</strong> ligada; o uso de vocês dois fica muito abaixo da cota gratuita mensal). Restrinja a chave ao site <strong>juniomoraes.github.io/*</strong>. A chave fica salva neste aparelho e é sincronizada, criptografada com o código do casal, para o outro celular — ela nunca vai para o repositório. Sem chave, o fundo continua no OpenStreetMap.</p>
+      <p class="hint">O Google só libera o mapa com uma chave da sua conta (projeto no Google Cloud, faturamento ativado e a <strong>Map Tiles API</strong> ligada; o uso de vocês dois fica muito abaixo da cota gratuita mensal). Restrinja a chave ao site <strong>juniomoraes.github.io/*</strong>. A chave fica salva neste aparelho e é sincronizada, criptografada com o código do casal, para o outro celular — ela nunca vai para o repositório. Sem chave, o fundo fica no mapa das ruas corrigido (sem chave), onde o nome errado perto de vocês é apagado e aparece Rua Nossa Senhora de Fátima.</p>
       <p class="hint" id="google-key-status"></p>
       <label for="set-follow">Seguir automaticamente</label>
       <select id="set-follow">
@@ -263,7 +265,7 @@
     </div>
 
     <div class="group hint">
-      <strong>Sobre:</strong> Couple's Location, versão 2.3 — aplicativo exclusivo de Junio e Eliane.
+      <strong>Sobre:</strong> Couple's Location, versão 2.4 — aplicativo exclusivo de Junio e Eliane.
       <br><br>
       <strong>Limite importante:</strong> no navegador, o GPS só atualiza com o aplicativo aberto e a tela acesa. Se fechar o app ou bloquear a tela, o compartilhamento pausa e a última posição continua visível para o outro, com o tempo decorrido. Ao reabrir, ele retoma sozinho se a retomada automática estiver ligada.
     </div>
@@ -300,6 +302,8 @@
 </main>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
+<script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.4/leaflet-maplibre-gl.js"></script>
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script>
 'use strict';
@@ -392,7 +396,7 @@ async function maybeReverse(person,pos){
 // ---- Configurações (persistidas no aparelho) ----
 const DEFAULT_SETTINGS={autoResume:true,wakeLock:true,accuracy:'high',interval:5,
   follow:'none',zoom:16,vibrate:true,notify:false,radius:150,theme:'dark',
-  basemap:'google',traffic:true};
+  basemap:'vector',traffic:true};
 let settings={...DEFAULT_SETTINGS};
 try{settings={...DEFAULT_SETTINGS,...JSON.parse(localStorage.getItem('lc-settings')||'{}')}}catch(e){}
 function saveSettings(){localStorage.setItem('lc-settings',JSON.stringify(settings))}
@@ -422,9 +426,14 @@ $('who-esposa').onclick=()=>setWho('esposa');
 // Antes, cada atualização chamava fitBounds e desfazia o zoom manual.
 // Agora o mapa só se move sozinho no modo "seguir" escolhido, ou nos botões.
 const savedView=(()=>{try{return JSON.parse(localStorage.getItem('lc-mapview')||'null')}catch(e){return null}})();
-const map=L.map('map').setView(
-  savedView?[savedView.lat,savedView.lng]:[-23.55,-46.63],
-  savedView?savedView.zoom:12);
+const urlView=(()=>{try{const q=new URLSearchParams(location.search);
+  const lat=parseFloat(q.get('lat')),lng=parseFloat(q.get('lng')),
+    zoom=parseInt(q.get('zoom')||'',10);
+  return isFinite(lat)&&isFinite(lng)?{lat,lng,zoom:isFinite(zoom)?zoom:16}:null;
+}catch(e){return null}})();
+const map=L.map('map',{minZoom:2,maxBounds:[[85,-180],[-85,180]],maxBoundsViscosity:1}).setView(
+  urlView?[urlView.lat,urlView.lng]:(savedView?[savedView.lat,savedView.lng]:[-23.55,-46.63]),
+  urlView?urlView.zoom:(savedView?savedView.zoom:12));
 // ---- Fundo do mapa: Google Maps (oficial) ou OpenStreetMap ----
 // O fundo do Google vem da Map Tiles API oficial, com a chave da conta do
 // Junio (guardada só nos aparelhos e sincronizada criptografada). Sem chave
@@ -468,6 +477,55 @@ function setBaseLayer(layer,kind){
     placeMarkers[id].c.bringToFront();placeMarkers[id].m.bringToFront();
   }
 }
+
+// Fundo vetorial corrigido (OpenFreeMap/MapLibre, sem chave): como o mapa é
+// desenhado no aparelho a partir de dados, dá para apagar o nome errado
+// desenhado na rua perto de vocês e escrever o nome certo sobre o trecho.
+// O trecho ao sul, onde a Rua Maria Luísa do Val Penteado existe de fato,
+// não é alterado.
+const FATIMA_LINE=[[-46.4854959,-23.6050182],[-46.4854473,-23.6049761],
+  [-46.4854141,-23.6049445],[-46.4854013,-23.6049202],[-46.4853923,-23.6048917],
+  [-46.4853913,-23.6048680],[-46.4853923,-23.6048456],[-46.4854006,-23.6047903],
+  [-46.4854808,-23.6043642],[-46.4855140,-23.6041949],[-46.4855783,-23.6038797],
+  [-46.4856612,-23.6034280],[-46.4857346,-23.6031005],[-46.4857849,-23.6028566],
+  [-46.4858224,-23.6026170],[-46.4858472,-23.6024584],[-46.4858553,-23.6023558],
+  [-46.4858593,-23.6022735],[-46.4858613,-23.6021924]];
+const FATIMA_AREA={type:'Polygon',coordinates:[[[-46.4861,-23.6052],
+  [-46.4851,-23.6052],[-46.4851,-23.6019],[-46.4861,-23.6019],[-46.4861,-23.6052]]]};
+function fatimaCorrectionActive(){
+  return corrections.some(c=>c&&/val penteado/i.test(c.from||'')&&
+    /nossa senhora de f/i.test(c.to||''));
+}
+let vectorStylePromise=null;
+async function vectorLayer(){
+  if(!window.L||typeof L.maplibreGL!=='function')throw new Error('maplibre-indisponivel');
+  if(!vectorStylePromise){
+    vectorStylePromise=fetch('https://tiles.openfreemap.org/styles/liberty')
+      .then(r=>{if(!r.ok)throw new Error('estilo-'+r.status);return r.json()})
+      .catch(e=>{vectorStylePromise=null;throw e});
+  }
+  const style=JSON.parse(JSON.stringify(await vectorStylePromise));
+  if(fatimaCorrectionActive()){
+    const hideWrong=['!',['all',['within',FATIMA_AREA],
+      ['in','Val Penteado',['coalesce',['get','name'],'']]]];
+    for(const layer of style.layers){
+      if(layer.type!=='symbol')continue;
+      layer.filter=layer.filter?['all',layer.filter,hideWrong]:hideWrong;
+    }
+    style.sources['correcao-fatima']={type:'geojson',data:{type:'Feature',
+      properties:{name:'Rua Nossa Senhora de Fátima'},
+      geometry:{type:'LineString',coordinates:FATIMA_LINE}}};
+    style.layers.push({id:'correcao-fatima-label',type:'symbol',
+      source:'correcao-fatima',minzoom:14,
+      layout:{'symbol-placement':'line','text-field':['get','name'],
+        'text-font':['Noto Sans Regular'],
+        'text-size':['interpolate',['linear'],['zoom'],14,11,16,13,18,15],
+        'text-letter-spacing':0.02,'symbol-spacing':220},
+      paint:{'text-color':'#333333','text-halo-color':'#ffffff','text-halo-width':1.4}});
+  }
+  return L.maplibreGL({style,
+    attribution:'OpenFreeMap © OpenMapTiles Data from OpenStreetMap'});
+}
 function osmLayer(){
   return L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
     {maxZoom:19,attribution:'© OpenStreetMap'});
@@ -477,17 +535,29 @@ function paintGoogleKeyStatus(extra){
   if(extra){el.textContent=extra;return}
   el.textContent=googleKey
     ?'🔑 Chave do Google salva neste aparelho (termina em ••••'+googleKey.slice(-4)+').'+
-      (settings.basemap.startsWith('google')?' Fundo do Google Maps ativo.':' Fundo atual: OpenStreetMap.')
-    :'Nenhuma chave do Google salva ainda — o fundo continua no OpenStreetMap até colar a chave.';
+      (settings.basemap.startsWith('google')?' Fundo do Google Maps ativo.':' Fundo atual: mapa das ruas corrigido.')
+    :'Nenhuma chave do Google salva — o fundo fica no mapa das ruas corrigido, sem chave.';
 }
 async function applyBasemap(announce){
   const seq=++basemapSeq;
-  const want=settings.basemap||'google';
-  if(want==='osm'||!googleKey){
+  const want=settings.basemap||'vector';
+  if(want==='osm'){
     setBaseLayer(osmLayer(),'osm');
     paintGoogleKeyStatus();
-    if(announce&&want!=='osm'&&!googleKey)
-      $('status').textContent='Fundo do Google Maps aguardando a chave: cole a chave em Configurações → Mapa. Por enquanto, fundo OpenStreetMap.';
+    return;
+  }
+  if(want==='vector'||!googleKey){
+    try{
+      const layer=await vectorLayer();
+      if(seq!==basemapSeq)return;
+      setBaseLayer(layer,'vector');
+      paintGoogleKeyStatus();
+      if(announce)$('status').textContent='🗺️ Mapa das ruas corrigido ativo: perto de vocês aparece Rua Nossa Senhora de Fátima.';
+    }catch(e){
+      if(seq!==basemapSeq)return;
+      setBaseLayer(osmLayer(),'osm');
+      if(announce)$('status').textContent='Não consegui carregar o mapa corrigido agora; mantive o OpenStreetMap.';
+    }
     return;
   }
   try{
@@ -507,9 +577,10 @@ async function applyBasemap(announce){
       (want==='google'&&settings.traffic?', com trânsito ao vivo.':'.');
   }catch(e){
     if(seq!==basemapSeq)return;
-    setBaseLayer(osmLayer(),'osm');
-    paintGoogleKeyStatus('⚠️ O Google recusou a chave ('+e.message+'). Confira: Map Tiles API ativada, faturamento ligado e chave restrita a juniomoraes.github.io/*. Fundo OpenStreetMap por enquanto.');
-    if(announce)$('status').textContent='Não consegui ligar o fundo do Google Maps; mantive o OpenStreetMap. Veja o aviso em Configurações → Mapa.';
+    try{const layer=await vectorLayer();if(seq===basemapSeq)setBaseLayer(layer,'vector')}
+    catch(e2){if(seq===basemapSeq)setBaseLayer(osmLayer(),'osm')}
+    paintGoogleKeyStatus('⚠️ O Google recusou a chave ('+e.message+'). Confira: Map Tiles API ativada, faturamento ligado e chave restrita a juniomoraes.github.io/*. Fundo corrigido sem chave por enquanto.');
+    if(announce)$('status').textContent='Não consegui ligar o fundo do Google Maps; mantive o mapa das ruas corrigido. Veja o aviso em Configurações → Mapa.';
   }
 }
 let attributionTimer=null;
@@ -1189,6 +1260,7 @@ async function updateCorrections(next,statusText){
   delete lastGeo.junio;delete lastGeo.esposa;
   if(me)maybeReverse(who,me);
   if(partner)maybeReverse(partner.who,partner);
+  if(baseKind==='vector')applyBasemap(false);
   const sent=await ensureConnected().then(ok=>ok?publishCorrections():false);
   $('corr-status').textContent=statusText+(sent
     ?' Sincronizado, criptografado, para o outro celular ✓'
@@ -1227,7 +1299,7 @@ function paintSettings(){
   $('set-interval').value=String(settings.interval);
   $('set-follow').value=settings.follow;
   $('set-zoom').value=String(settings.zoom);
-  $('set-basemap').value=settings.basemap||'google';
+  $('set-basemap').value=settings.basemap||'vector';
   $('set-traffic').checked=!!settings.traffic;
   paintGoogleKeyStatus();
   $('set-vibrate').checked=!!settings.vibrate;
@@ -1251,7 +1323,7 @@ $('set-accuracy').onchange=e=>{settings.accuracy=e.target.value;saveSettings();
 $('set-interval').onchange=e=>{settings.interval=parseInt(e.target.value,10)||5;saveSettings()};
 $('set-basemap').onchange=e=>{settings.basemap=e.target.value;saveSettings();applyBasemap(true)};
 $('set-traffic').onchange=e=>{settings.traffic=e.target.checked;saveSettings();
-  if((settings.basemap||'google')==='google')applyBasemap(true)};
+  if((settings.basemap||'vector')==='google')applyBasemap(true)};
 $('google-key-save').onclick=async()=>{
   const k=$('google-key').value.trim();
   if(k.length<20||/\s/.test(k)){alert('Cole a chave completa do Google Maps, sem espaços.');return}

@@ -158,3 +158,18 @@ vista de trânsito ao vivo do Waze (ver versão 2.2).
   compartilhamento criptografado não mudam. O Waze não oferece o mapa dele
   como fundo com marcadores próprios, por isso ele continua como a vista de
   trânsito separada da versão 2.2.
+
+## Novidades da versão 2.4
+
+- **🗺️ Mapa das ruas corrigido (sem chave)**: novo fundo padrão, vetorial
+  (OpenFreeMap/MapLibre, gratuito e sem chave), desenhado no próprio
+  aparelho. Como o desenho é feito no celular, o app **apaga o nome errado
+  desenhado no fundo** no trecho perto de Junio e Eliane e escreve
+  **Rua Nossa Senhora de Fátima** sobre a rua — não é só o endereço em
+  texto. O trecho ao sul, onde a Rua Maria Luísa do Val Penteado existe de
+  fato, continua com o nome dela. Se a correção for excluída em
+  **Configurações → Correção de nomes de rua**, o nome desenhado volta ao
+  original. O fundo do Google Maps (versão 2.3) continua disponível para
+  quem colar a chave; sem chave, o app usa o mapa corrigido em vez do
+  OpenStreetMap comum. Fotos, Meus Locais, SOS e o compartilhamento
+  criptografado não mudam.
