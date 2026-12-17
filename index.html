@@ -67,6 +67,10 @@
   .addrbar{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px 14px;font-size:15px;line-height:1.55}
   .addrbar b{color:#22c55e}.addrbar .who-addr{display:block}
   .correction{border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin-top:8px;background:var(--stat);display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .waze-frame{width:100%;height:52vh;min-height:340px;border:0;border-radius:16px;background:#1f2937;display:block;margin-top:10px}
+  .waze-btns{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:10px}
+  .waze-btns button{border:0;border-radius:12px;padding:12px 6px;font-size:14px;font-weight:700;cursor:pointer;background:#374151;color:#fff;border:2px solid transparent}
+  .waze-btns button.on{border-color:#22c55e;background:#14532d}
   [hidden]{display:none!important}
 </style>
 </head>
@@ -114,6 +118,19 @@
     <span class="who-addr">📍 <b>Eliane:</b> <span id="addr-esposa">endereço aparece quando a localização estiver ativa</span></span>
   </div>
   <p class="hint" style="margin:-6px 2px 0">O zoom e o arrastar do mapa são seus: o app não desfaz mais o zoom a cada atualização. Use <strong>Seguir</strong> só se quiser que o mapa acompanhe automaticamente.</p>
+  <button class="btn ok" id="btn-waze" type="button">🚗 Ver trânsito ao vivo</button>
+
+  <section class="card" id="waze-card" hidden>
+    <h2 style="margin:0">🚗 Trânsito ao vivo (Waze)</h2>
+    <p class="hint">Mapa ao vivo do Waze, com trânsito e alertas em tempo real, centrado em quem você escolher — o pino marca o centro. As fotos de vocês continuam no mapa principal acima; aqui aparece um centro por vez. Ao abrir esta vista, a posição do centro é enviada ao Waze para montar o mapa.</p>
+    <div class="waze-btns">
+      <button type="button" id="waze-me">🎯 Em mim</button>
+      <button type="button" id="waze-partner">❤️ <span id="waze-partner-name">Parceiro</span></button>
+      <button type="button" id="waze-refresh">🔄 Recentralizar</button>
+    </div>
+    <iframe class="waze-frame" id="waze-frame" title="Mapa ao vivo do Waze com trânsito" loading="lazy" allowfullscreen></iframe>
+    <p class="hint" id="waze-status"></p>
+  </section>
 
   <section class="grid">
     <div class="stat"><span>Conexão</span><b id="conn">—</b></div>
@@ -229,7 +246,7 @@
     </div>
 
     <div class="group hint">
-      <strong>Sobre:</strong> Couple's Location, versão 2.1 — aplicativo exclusivo de Junio e Eliane.
+      <strong>Sobre:</strong> Couple's Location, versão 2.2 — aplicativo exclusivo de Junio e Eliane.
       <br><br>
       <strong>Limite importante:</strong> no navegador, o GPS só atualiza com o aplicativo aberto e a tela acesa. Se fechar o app ou bloquear a tela, o compartilhamento pausa e a última posição continua visível para o outro, com o tempo decorrido. Ao reabrir, ele retoma sozinho se a retomada automática estiver ligada.
     </div>
@@ -374,6 +391,7 @@ function paintWho(){
   $('partner-name-acc').textContent=other+': precisão';
   $('partner-name-batt').textContent=other+': bateria';
   $('btn-partner-name').textContent=who?displayName(partnerId()):'Parceiro';
+  $('waze-partner-name').textContent=who?('Em '+displayName(partnerId())):'Parceiro';
   paintPhotoPreview();
 }
 function setWho(id){
@@ -443,6 +461,43 @@ $('btn-follow').onclick=()=>{
   const order=['none','me','partner','both'];
   setFollow(order[(order.indexOf(settings.follow)+1)%order.length],true);
 };
+
+// ---- Vista de trânsito ao vivo (Waze) ----
+// Mapa ao vivo oficial do Waze incorporado (iframe): trânsito e alertas em
+// tempo real, centrado numa posição com um pino. Não aceita marcadores
+// próprios, então as fotos continuam no mapa principal. Só carrega quando
+// a vista é aberta (a posição do centro vai para o Waze montar o mapa) e
+// só recentraliza quando a pessoa toca — sem recarregar sozinho.
+let wazeCenter='me';
+function loadWaze(center){
+  wazeCenter=center;
+  $('waze-me').classList.toggle('on',center==='me');
+  $('waze-partner').classList.toggle('on',center==='partner');
+  let pos=center==='partner'?partner:me;
+  let label=center==='partner'
+    ?(who?displayName(partnerId()):'parceiro'):'você';
+  if(!pos){pos=center==='partner'?me:partner;
+    label=pos?(center==='partner'?'você':(who?displayName(partnerId()):'parceiro')):label}
+  if(!pos){
+    const c=map.getCenter();pos={lat:c.lat,lng:c.lng};label='centro do mapa principal';
+  }
+  const zoom=Math.min(17,Math.max(14,map.getZoom()||16));
+  $('waze-frame').src='https://embed.waze.com/pt-BR/iframe?zoom='+zoom+
+    '&lat='+pos.lat+'&lon='+pos.lng+'&pin=1';
+  $('waze-status').textContent='Centrado em '+label+
+    ' — trânsito e alertas do Waze em tempo real. Toque em 🔄 Recentralizar para atualizar o centro com a posição mais recente.';
+}
+$('btn-waze').onclick=()=>{
+  const card=$('waze-card');
+  card.hidden=!card.hidden;
+  $('btn-waze').textContent=card.hidden?'🚗 Ver trânsito ao vivo':'🚗 Fechar trânsito ao vivo';
+  if(card.hidden){$('waze-frame').removeAttribute('src');return}
+  loadWaze(me?'me':(partner?'partner':'me'));
+  card.scrollIntoView({behavior:'smooth'});
+};
+$('waze-me').onclick=()=>loadWaze('me');
+$('waze-partner').onclick=()=>loadWaze('partner');
+$('waze-refresh').onclick=()=>loadWaze(wazeCenter);
 
 const markers={};
 function validPhoto(p){return typeof p==='string'&&p.startsWith('data:image/')&&p.length<200000}

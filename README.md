@@ -1,8 +1,9 @@
 # 📍 Couple's Location
 
 Aplicativo web exclusivo (PWA instalável) para Junio e Eliane compartilharem
-a localização em tempo real, por segurança. Sem Google Maps, sem Life360 e sem
-conta de backend.
+a localização em tempo real, por segurança. O compartilhamento é só entre os
+dois, sem Life360 e sem conta de backend; opcionalmente, o app mostra uma
+vista de trânsito ao vivo do Waze (ver versão 2.2).
 
 ## Como vocês dois usam
 
@@ -125,3 +126,14 @@ conta de backend.
   acentos). Dá para adicionar/excluir correções; elas ficam salvas no
   aparelho e são sincronizadas, criptografadas, para o outro celular
   (tópico `correcoes`; versões antigas ignoram esse tópico).
+
+## Novidades da versão 2.2
+
+- **🚗 Trânsito ao vivo (Waze)**: botão **Ver trânsito ao vivo** abaixo do
+  mapa abre o mapa ao vivo oficial do Waze incorporado ao app, com trânsito
+  e alertas em tempo real, centrado em Junio ou em Eliane (botões
+  **🎯 Em mim** / **❤️ Em Eliane** e **🔄 Recentralizar** para atualizar o
+  centro com a posição mais recente). O Waze incorporado só aceita um centro
+  com um pino por vez — as fotos dos dois continuam no mapa principal. A
+  vista só carrega quando é aberta (a posição do centro é enviada ao Waze
+  para montar o mapa) e para ao fechar; não recarrega sozinha.
